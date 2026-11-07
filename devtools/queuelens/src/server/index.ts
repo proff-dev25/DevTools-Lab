@@ -1,0 +1,148 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import { explainQueue, scan, VERSION } from '../engine/index';
+import { probe } from '../engine/probe';
+import type { QueueLensReport } from '../engine/types';
+import { renderMarkdown } from '../md';
+
+/**
+ * QueueLens web UI + JSON API (CLI ⇄ UI parity).
+ * Every package-owned path is resolved via import.meta.url — never process.cwd().
+ */
+
+const PORT = Number(process.env.PORT) || 3103;
+
+const HERE = path.dirname(fileURLToPath(import.meta.url)); // .../src/server
+const PKG_ROOT = path.resolve(HERE, '..', '..');
+const UI_DIR = fileURLToPath(new URL('../ui/', import.meta.url));
+const DOCS_MD = fileURLToPath(new URL('../../docs/DOCS.md', import.meta.url));
+const FIXTURE_DIR = fileURLToPath(new URL('../../fixtures/demo-worker', import.meta.url));
+const INDEX_HTML = fileURLToPath(new URL('../ui/index.html', import.meta.url));
+
+/* ---------- boot: scan the demo fixture, cache lastReport (non-fatal) ---------- */
+
+let lastReport: QueueLensReport | null = null;
+let bootError: string | null = null;
+try {
+  lastReport = await scan(FIXTURE_DIR);
+} catch (err) {
+  bootError = err instanceof Error ? err.message : String(err);
+  console.warn(`[queuelens] boot scan failed (non-fatal): ${bootError}`);
+}
+
+async function getReport(): Promise<QueueLensReport> {
+  if (!lastReport) lastReport = await scan(FIXTURE_DIR);
+  return lastReport;
+}
+
+const app = express();
+app.use(express.json({ limit: '256kb' }));
+
+const api = express.Router();
+api.use((_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
+api.get('/health', (_req, res) => {
+  res.json({ ok: true, name: 'queuelens', version: VERSION, uptimeSec: Math.round(process.uptime()) });
+});
+
+api.get('/report', async (_req, res) => {
+  try {
+    res.json(await getReport());
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+});
+
+api.post('/scan', async (_req, res) => {
+  try {
+    lastReport = await scan(FIXTURE_DIR);
+    res.json(lastReport);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+});
+
+api.get('/graph', async (_req, res) => {
+  try {
+    const report = await getReport();
+    res.json({ nodes: report.nodes, edges: report.edges, mermaid: report.mermaid });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+});
+
+api.get('/explain/:queue', async (req, res) => {
+  try {
+    const report = await getReport();
+    const result = explainQueue(report, req.params.queue);
+    if (!result) {
+      res.status(404).json({ error: `no queue or exchange named "${req.params.queue}"` });
+      return;
+    }
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+});
+
+api.post('/probe', async (req, res) => {
+  // NEVER throws — the probe itself degrades gracefully, and any unexpected
+  // error above it is caught here and reported as unreachable/skipped.
+  try {
+    const report = await getReport();
+    const queueNames = report.nodes.filter((n) => n.kind === 'queue').map((n) => n.name);
+    const redisUrl = typeof req.body?.redisUrl === 'string' && req.body.redisUrl.trim() ? req.body.redisUrl.trim() : undefined;
+    const result = await probe(queueNames, redisUrl);
+    res.json(result);
+  } catch (err) {
+    res.json({
+      status: 'unreachable',
+      message: err instanceof Error ? err.message : 'probe failed — static analysis only.',
+    });
+  }
+});
+
+api.get('/docs', (_req, res) => {
+  try {
+    const markdown = fs.readFileSync(DOCS_MD, 'utf8');
+    res.json({ markdown, html: renderMarkdown(markdown) });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+});
+
+app.use('/api', api);
+
+// GET / — inject the real port into the UI shell before serving
+app.get('/', (_req, res) => {
+  try {
+    const html = fs.readFileSync(INDEX_HTML, 'utf8').replaceAll('__XT_PORT__', String(PORT));
+    res.type('html').send(html);
+  } catch (err) {
+    res.status(500).send(`ui unavailable: ${err instanceof Error ? err.message : String(err)}`);
+  }
+});
+
+app.use(express.static(UI_DIR));
+
+// unknown /api/* -> JSON 404 (static fallthrough reaches here for /api paths)
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'not found' });
+});
+
+// everything else -> JSON 404 too (keeps the tool API-shaped)
+app.use((_req, res) => {
+  res.status(404).json({ error: 'not found' });
+});
+
+app.listen(PORT, () => {
+  const counts = lastReport
+    ? `${lastReport.stats.queues} queues, ${lastReport.findings.length} findings cached`
+    : `no cached report${bootError ? ` (${bootError})` : ''}`;
+  console.log(`[queuelens] v${VERSION} listening on http://localhost:${PORT} — ${counts}`);
+});

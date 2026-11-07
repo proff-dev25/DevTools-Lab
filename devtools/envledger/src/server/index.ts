@@ -1,0 +1,129 @@
+import express from "express";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
+import { scan } from "../engine/index";
+import { generateEnvSchema } from "../engine/codegen";
+import { getVersion } from "../engine/reporter";
+import { renderMarkdown } from "../md";
+import type { EnvLedgerReport } from "../engine/types";
+
+// ── PATH RULE ────────────────────────────────────────────────────────────────
+// Every filesystem path anchors to this module's URL — NEVER process.cwd() —
+// so the server runs from any cwd.
+const HERE = fileURLToPath(new URL(".", import.meta.url)); // .../envledger/src/server/
+const ROOT = resolve(HERE, "..", ".."); // .../envledger/
+const FIXTURE_DIR = join(ROOT, "fixtures", "demo-app");
+const UI_DIR = join(ROOT, "src", "ui");
+const DOCS_MD = join(ROOT, "docs", "DOCS.md");
+
+const PORT = Number(process.env.PORT) || 3101;
+const BOOT_MS = Date.now();
+
+let lastReport: EnvLedgerReport | null = null;
+let scannedAt: string | null = null;
+
+function runScan(): EnvLedgerReport {
+  const report = scan(FIXTURE_DIR);
+  lastReport = report;
+  scannedAt = report.meta.generatedAt;
+  return report;
+}
+
+// Boot scan — never crash the server on failure.
+try {
+  runScan();
+} catch (err) {
+  console.error("[envledger] boot scan failed:", err);
+}
+
+const app = express();
+app.disable("x-powered-by");
+app.use((_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
+
+const h =
+  (fn: express.RequestHandler): express.RequestHandler =>
+  (req, res, next) => {
+    Promise.resolve(fn(req, res, next)).catch((err: unknown) => {
+      const message = err instanceof Error ? err.message : String(err);
+      if (!res.headersSent) res.status(500).json({ error: message });
+      else next(err);
+    });
+  };
+
+app.get(
+  "/api/health",
+  h((_req, res) => {
+    res.json({
+      ok: true,
+      name: "envledger",
+      version: getVersion(),
+      uptimeSec: Math.round((Date.now() - BOOT_MS) / 1000),
+      scannedAt,
+    });
+  }),
+);
+
+app.get(
+  "/api/report",
+  h((_req, res) => {
+    if (!lastReport) {
+      res.status(500).json({ error: "no report available — boot scan failed; POST /api/scan to retry" });
+      return;
+    }
+    res.json(lastReport);
+  }),
+);
+
+app.post(
+  "/api/scan",
+  h((_req, res) => {
+    res.json(runScan());
+  }),
+);
+
+app.get(
+  "/api/codegen",
+  h((_req, res) => {
+    const report = lastReport ?? runScan();
+    res.json({ file: "env.schema.ts", content: generateEnvSchema(report) });
+  }),
+);
+
+app.get(
+  "/api/docs",
+  h((_req, res) => {
+    const markdown = readFileSync(DOCS_MD, "utf8");
+    res.json({ markdown, html: renderMarkdown(markdown) });
+  }),
+);
+
+function sendIndex(res: express.Response): void {
+  let html = readFileSync(join(UI_DIR, "index.html"), "utf8");
+  html = html.split("__XT_PORT__").join(String(PORT));
+  if (html.includes("__XT_PORT__")) {
+    // Template bug guard: placeholders must be replaced exactly once.
+    res.status(500).json({ error: "UI template still contains __XT_PORT__ after replacement — template bug" });
+    return;
+  }
+  res.type("html").send(html);
+}
+
+app.get("/", h((_req, res) => sendIndex(res)));
+app.get("/index.html", h((_req, res) => sendIndex(res)));
+
+app.use(express.static(UI_DIR));
+
+app.use("/api", (_req, res) => {
+  res.status(404).json({
+    error: "not found",
+    hint: "try /api/health, /api/report, POST /api/scan, /api/codegen, /api/docs",
+  });
+});
+
+app.listen(PORT, () => {
+  console.log(`[envledger] UI + API listening on http://localhost:${PORT}`);
+});
