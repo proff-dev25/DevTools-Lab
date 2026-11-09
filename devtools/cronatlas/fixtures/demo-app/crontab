@@ -1,0 +1,6 @@
+# demo crontab — deployed on the legacy box (deployed via `crontab -e`)
+SHELL=/bin/bash
+MAILTO=ops@example.com
+
+30 4 * * * /opt/jobs/generate-invoices.sh --quiet
+0 5 * * 0 /opt/jobs/archive-logs.sh >> /var/log/archive.log 2>&1

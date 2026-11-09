@@ -10,7 +10,9 @@ const eslintConfig = [
   {
     // Independent OSS projects under oss-portfolio/ are standalone repos
     // with their own toolchains — the main app's lint must not scan them.
-    ignores: ["oss-portfolio/**", "examples/**", "skills/**"],
+    // Same for devtools/**: each tool is a self-contained project with its
+    // own tsconfig, conventions and intentional planted-bug fixtures.
+    ignores: ["oss-portfolio/**", "devtools/**", "examples/**", "skills/**"],
   },
   ...nextCoreWebVitals, ...nextTypescript, {
   rules: {

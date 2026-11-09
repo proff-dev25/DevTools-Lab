@@ -1,0 +1,6 @@
+{
+  "name": "demo-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Deliberately broken fixture for CronAtlas demos — planted schedule bugs with a known golden outcome."
+}

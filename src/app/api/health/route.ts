@@ -15,7 +15,7 @@ import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-const ALLOWED_PORTS = new Set(["3101", "3102", "3103", "3104"]);
+const ALLOWED_PORTS = new Set(["3101", "3102", "3103", "3104", "3105", "3106", "3107", "3108"]);
 const UPSTREAM_TIMEOUT_MS = 2000;
 
 export async function GET(request: Request): Promise<NextResponse> {

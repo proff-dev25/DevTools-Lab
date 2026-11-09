@@ -4,12 +4,16 @@ import { useEffect, useState } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import {
   ArrowUpRight,
+  BookMarked,
+  Clock,
   FlaskConical,
+  Hourglass,
   KeyRound,
   ListChecks,
   Network,
   ShieldCheck,
   Terminal,
+  ToggleLeft,
   Zap,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -30,7 +34,15 @@ import { cn } from '@/lib/utils'
 /* Types & config                                                      */
 /* ------------------------------------------------------------------ */
 
-type ToolId = 'envledger' | 'pageproof' | 'queuelens' | 'racebench'
+type ToolId =
+  | 'envledger'
+  | 'pageproof'
+  | 'queuelens'
+  | 'racebench'
+  | 'cronatlas'
+  | 'flagscope'
+  | 'erroratlas'
+  | 'timecop'
 type ToolStatus = 'checking' | 'live' | 'offline'
 
 interface Accent {
@@ -144,6 +156,86 @@ const TOOLS: readonly Tool[] = [
       dot: 'bg-rose-400',
     },
   },
+  {
+    id: 'cronatlas',
+    name: 'CronAtlas',
+    port: 3105,
+    folder: 'cronatlas',
+    tagline:
+      'Repo-wide schedule census & auditor: every cron validated, humanized, next runs computed',
+    features: ['Schedule census', 'Cron validation', 'DST risk radar', 'CI gate'],
+    icon: Clock,
+    accent: {
+      cardTop: 'border-t-2 border-t-cyan-400',
+      cardHover: 'hover:border-cyan-500/40',
+      cardSelected: 'ring-1 ring-cyan-500/40',
+      iconBox: 'border-cyan-500/30 bg-cyan-500/10 text-cyan-300',
+      text: 'text-cyan-300',
+      chip: 'border-cyan-500/30 text-cyan-200/90',
+      liveBadge: 'border-cyan-500/40 bg-cyan-500/10 text-cyan-300',
+      dot: 'bg-cyan-400',
+    },
+  },
+  {
+    id: 'flagscope',
+    name: 'FlagScope',
+    port: 3106,
+    folder: 'flagscope',
+    tagline:
+      'Feature-flag debt auditor: ghost & stale flags, missing owners, nested-flag explosions',
+    features: ['Lifecycle matrix', '6 audit rules', 'Typed flags codegen', 'CI gate'],
+    icon: ToggleLeft,
+    accent: {
+      cardTop: 'border-t-2 border-t-fuchsia-400',
+      cardHover: 'hover:border-fuchsia-500/40',
+      cardSelected: 'ring-1 ring-fuchsia-500/40',
+      iconBox: 'border-fuchsia-500/30 bg-fuchsia-500/10 text-fuchsia-300',
+      text: 'text-fuchsia-300',
+      chip: 'border-fuchsia-500/30 text-fuchsia-200/90',
+      liveBadge: 'border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-300',
+      dot: 'bg-fuchsia-400',
+    },
+  },
+  {
+    id: 'erroratlas',
+    name: 'ErrorAtlas',
+    port: 3107,
+    folder: 'erroratlas',
+    tagline:
+      'Versioned error-code registry: unregistered codes, dead entries, message drift — gated in CI',
+    features: ['Registry table', '6 audit rules', 'Error class codegen', 'CI gate'],
+    icon: BookMarked,
+    accent: {
+      cardTop: 'border-t-2 border-t-lime-400',
+      cardHover: 'hover:border-lime-500/40',
+      cardSelected: 'ring-1 ring-lime-500/40',
+      iconBox: 'border-lime-500/30 bg-lime-500/10 text-lime-300',
+      text: 'text-lime-300',
+      chip: 'border-lime-500/30 text-lime-200/90',
+      liveBadge: 'border-lime-500/40 bg-lime-500/10 text-lime-300',
+      dot: 'bg-lime-400',
+    },
+  },
+  {
+    id: 'timecop',
+    name: 'TimeCop',
+    port: 3108,
+    folder: 'timecop',
+    tagline:
+      'Time & timezone correctness auditor: DST off-by-ones, locale drift, ambiguous date parsing',
+    features: ['8 time rules', 'Safe-time codegen', 'API census', 'CI gate'],
+    icon: Hourglass,
+    accent: {
+      cardTop: 'border-t-2 border-t-teal-400',
+      cardHover: 'hover:border-teal-500/40',
+      cardSelected: 'ring-1 ring-teal-500/40',
+      iconBox: 'border-teal-500/30 bg-teal-500/10 text-teal-300',
+      text: 'text-teal-300',
+      chip: 'border-teal-500/30 text-teal-200/90',
+      liveBadge: 'border-teal-500/40 bg-teal-500/10 text-teal-300',
+      dot: 'bg-teal-400',
+    },
+  },
 ] as const
 
 const INITIAL_STATUSES: Record<ToolId, ToolStatus> = {
@@ -151,6 +243,10 @@ const INITIAL_STATUSES: Record<ToolId, ToolStatus> = {
   pageproof: 'checking',
   queuelens: 'checking',
   racebench: 'checking',
+  cronatlas: 'checking',
+  flagscope: 'checking',
+  erroratlas: 'checking',
+  timecop: 'checking',
 }
 
 const LAB_PRINCIPLES: readonly { icon: LucideIcon; title: string; body: string }[] = [
@@ -371,7 +467,7 @@ export default function Home() {
           tools for engineers.
         </h1>
         <p className="mt-5 max-w-2xl text-pretty text-base leading-relaxed text-slate-400 sm:text-lg">
-          Four independent, open-source developer tools. One engine each, two surfaces — CLI and UI
+          Eight independent, open-source developer tools. One engine each, two surfaces — CLI and UI
           in full parity. Every rule proven against planted-bug fixtures.
         </p>
 
