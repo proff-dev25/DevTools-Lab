@@ -5,12 +5,16 @@ import type { LucideIcon } from 'lucide-react'
 import {
   ArrowUpRight,
   BookMarked,
+  Clapperboard,
   Clock,
+  DatabaseBackup,
+  Dices,
   FlaskConical,
   Hourglass,
   KeyRound,
   ListChecks,
   Network,
+  PlugZap,
   ShieldCheck,
   Terminal,
   ToggleLeft,
@@ -43,6 +47,10 @@ type ToolId =
   | 'flagscope'
   | 'erroratlas'
   | 'timecop'
+  | 'flakeguard'
+  | 'backfillkit'
+  | 'socketproof'
+  | 'migrationrehearsal'
 type ToolStatus = 'checking' | 'live' | 'offline'
 
 interface Accent {
@@ -236,6 +244,86 @@ const TOOLS: readonly Tool[] = [
       dot: 'bg-teal-400',
     },
   },
+  {
+    id: 'flakeguard',
+    name: 'FlakeGuard',
+    port: 3109,
+    folder: 'flakeguard',
+    tagline:
+      'Flaky-test quarantine & scoring: statistical flake scores, auto-quarantine, owner routing',
+    features: ['Flake scoring', 'Quarantine board', 'Owner routing', 'CI gate'],
+    icon: Dices,
+    accent: {
+      cardTop: 'border-t-2 border-t-orange-400',
+      cardHover: 'hover:border-orange-500/40',
+      cardSelected: 'ring-1 ring-orange-500/40',
+      iconBox: 'border-orange-500/30 bg-orange-500/10 text-orange-300',
+      text: 'text-orange-300',
+      chip: 'border-orange-500/30 text-orange-200/90',
+      liveBadge: 'border-orange-500/40 bg-orange-500/10 text-orange-300',
+      dot: 'bg-orange-400',
+    },
+  },
+  {
+    id: 'backfillkit',
+    name: 'BackfillKit',
+    port: 3110,
+    folder: 'backfillkit',
+    tagline:
+      'Resumable, chunked data backfills: dry-run diffs, checkpoints, throttle & live progress',
+    features: ['Dry-run diffs', 'Checkpointed resume', 'Throttle & ETA', 'Post-run verify'],
+    icon: DatabaseBackup,
+    accent: {
+      cardTop: 'border-t-2 border-t-green-400',
+      cardHover: 'hover:border-green-500/40',
+      cardSelected: 'ring-1 ring-green-500/40',
+      iconBox: 'border-green-500/30 bg-green-500/10 text-green-300',
+      text: 'text-green-300',
+      chip: 'border-green-500/30 text-green-200/90',
+      liveBadge: 'border-green-500/40 bg-green-500/10 text-green-300',
+      dot: 'bg-green-400',
+    },
+  },
+  {
+    id: 'socketproof',
+    name: 'SocketProof',
+    port: 3111,
+    folder: 'socketproof',
+    tagline:
+      'Record, replay & chaos-test WebSocket contracts: schema inference, dupes, reconnect storms',
+    features: ['Trace recording', 'Schema inference', 'Chaos replay', 'Scenario tests'],
+    icon: PlugZap,
+    accent: {
+      cardTop: 'border-t-2 border-t-pink-400',
+      cardHover: 'hover:border-pink-500/40',
+      cardSelected: 'ring-1 ring-pink-500/40',
+      iconBox: 'border-pink-500/30 bg-pink-500/10 text-pink-300',
+      text: 'text-pink-300',
+      chip: 'border-pink-500/30 text-pink-200/90',
+      liveBadge: 'border-pink-500/40 bg-pink-500/10 text-pink-300',
+      dot: 'bg-pink-400',
+    },
+  },
+  {
+    id: 'migrationrehearsal',
+    name: 'MigrationRehearsal',
+    port: 3114,
+    folder: 'migrationrehearsal',
+    tagline:
+      'Rehearse DB migrations on prod-shape stats: lock windows, dangerous ops, downtime gate',
+    features: ['Lock-band timeline', 'Dangerous-op rules', 'Rollback rehearsal', 'Downtime gate'],
+    icon: Clapperboard,
+    accent: {
+      cardTop: 'border-t-2 border-t-red-400',
+      cardHover: 'hover:border-red-500/40',
+      cardSelected: 'ring-1 ring-red-500/40',
+      iconBox: 'border-red-500/30 bg-red-500/10 text-red-300',
+      text: 'text-red-300',
+      chip: 'border-red-500/30 text-red-200/90',
+      liveBadge: 'border-red-500/40 bg-red-500/10 text-red-300',
+      dot: 'bg-red-400',
+    },
+  },
 ] as const
 
 const INITIAL_STATUSES: Record<ToolId, ToolStatus> = {
@@ -247,6 +335,10 @@ const INITIAL_STATUSES: Record<ToolId, ToolStatus> = {
   flagscope: 'checking',
   erroratlas: 'checking',
   timecop: 'checking',
+  flakeguard: 'checking',
+  backfillkit: 'checking',
+  socketproof: 'checking',
+  migrationrehearsal: 'checking',
 }
 
 const LAB_PRINCIPLES: readonly { icon: LucideIcon; title: string; body: string }[] = [
@@ -467,7 +559,7 @@ export default function Home() {
           tools for engineers.
         </h1>
         <p className="mt-5 max-w-2xl text-pretty text-base leading-relaxed text-slate-400 sm:text-lg">
-          Eight independent, open-source developer tools. One engine each, two surfaces — CLI and UI
+          Twelve independent, open-source developer tools. One engine each, two surfaces — CLI and UI
           in full parity. Every rule proven against planted-bug fixtures.
         </p>
 
@@ -620,8 +712,9 @@ export default function Home() {
       <footer className="mt-auto border-t border-slate-800/80">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <p>
-            © 2026 Anik Paul · DevTools Lab — EnvLedger · PageProof · QueueLens · RaceBench · All
-            MIT
+            © 2026 Anik Paul · DevTools Lab — EnvLedger · PageProof · QueueLens · RaceBench ·
+            CronAtlas · FlagScope · ErrorAtlas · TimeCop · FlakeGuard · BackfillKit · SocketProof ·
+            MigrationRehearsal · All MIT
           </p>
           <p className="font-mono">7 shipped OSS tools + this lab</p>
         </div>

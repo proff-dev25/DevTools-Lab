@@ -1,0 +1,47 @@
+[
+  {
+    "testKey": "tests/experiments/chaos.spec.ts › kills a pod gracefully",
+    "reason": "manual: recurring infra kills under investigation — 1-day time-box",
+    "score": 45,
+    "rule": "manual",
+    "createdAt": "2026-01-02T10:00:00.000Z",
+    "expiresAt": "2026-01-03T10:00:00.000Z",
+    "active": true
+  },
+  {
+    "testKey": "tests/api/users.spec.ts › lists users with pagination",
+    "reason": "manual: suspected perf regression — bench suite re-run pending",
+    "score": 0,
+    "rule": "manual",
+    "createdAt": "2026-01-15T09:30:00.000Z",
+    "expiresAt": "2099-12-31T23:59:59.000Z",
+    "active": true
+  },
+  {
+    "testKey": "tests/e2e/checkout-flow.spec.ts › completes a purchase end to end",
+    "reason": "auto: score 76 ≥ autoQuarantineScore 60",
+    "score": 76,
+    "rule": "auto-quarantine",
+    "createdAt": "2026-11-09T12:17:34.189Z",
+    "expiresAt": "2026-12-09T12:17:34.189Z",
+    "active": true
+  },
+  {
+    "testKey": "tests/api/payments.spec.ts › refunds within 30 days › applies fee",
+    "reason": "auto: score 66 ≥ autoQuarantineScore 60",
+    "score": 66,
+    "rule": "auto-quarantine",
+    "createdAt": "2026-11-09T12:17:34.189Z",
+    "expiresAt": "2026-12-09T12:17:34.189Z",
+    "active": true
+  },
+  {
+    "testKey": "tests/checkout.spec.ts › pay with card › succeeds",
+    "reason": "auto: score 65 ≥ autoQuarantineScore 60",
+    "score": 65,
+    "rule": "auto-quarantine",
+    "createdAt": "2026-11-09T12:17:34.189Z",
+    "expiresAt": "2026-12-09T12:17:34.189Z",
+    "active": true
+  }
+]

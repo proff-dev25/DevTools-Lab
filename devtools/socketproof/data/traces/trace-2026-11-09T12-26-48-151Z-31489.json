@@ -1,0 +1,409 @@
+{
+  "meta": {
+    "url": "ws://127.0.0.1:36467",
+    "recordedAt": "2026-11-09T12:26:46.304Z",
+    "durationMs": 1841,
+    "frameCount": 33,
+    "mode": "scripted"
+  },
+  "events": [
+    {
+      "tMs": 0,
+      "dir": "info",
+      "kind": "open",
+      "data": {
+        "url": "ws://127.0.0.1:36467"
+      },
+      "seq": 1
+    },
+    {
+      "tMs": 62,
+      "dir": "out",
+      "kind": "message",
+      "event": "join",
+      "data": {
+        "room": "lobby",
+        "user": "u1"
+      },
+      "ackId": "a1",
+      "seq": 2
+    },
+    {
+      "tMs": 63,
+      "dir": "in",
+      "kind": "message",
+      "event": "__ack",
+      "data": {
+        "ackId": "a1",
+        "ok": true
+      },
+      "seq": 3
+    },
+    {
+      "tMs": 63,
+      "dir": "in",
+      "kind": "message",
+      "event": "joined",
+      "data": {
+        "room": "lobby",
+        "user": "u1"
+      },
+      "seq": 4
+    },
+    {
+      "tMs": 124,
+      "dir": "out",
+      "kind": "message",
+      "event": "message",
+      "data": {
+        "room": "lobby",
+        "user": "u1",
+        "text": "m1"
+      },
+      "ackId": "a2",
+      "seq": 5
+    },
+    {
+      "tMs": 124,
+      "dir": "in",
+      "kind": "message",
+      "event": "__ack",
+      "data": {
+        "ackId": "a2",
+        "ok": true
+      },
+      "seq": 6
+    },
+    {
+      "tMs": 124,
+      "dir": "in",
+      "kind": "message",
+      "event": "message",
+      "data": {
+        "room": "lobby",
+        "user": "u1",
+        "text": "m1",
+        "seq": 1
+      },
+      "seq": 7
+    },
+    {
+      "tMs": 184,
+      "dir": "out",
+      "kind": "message",
+      "event": "message",
+      "data": {
+        "room": "lobby",
+        "user": "u1",
+        "text": "m2"
+      },
+      "ackId": "a3",
+      "seq": 8
+    },
+    {
+      "tMs": 185,
+      "dir": "in",
+      "kind": "message",
+      "event": "__ack",
+      "data": {
+        "ackId": "a3",
+        "ok": true
+      },
+      "seq": 9
+    },
+    {
+      "tMs": 185,
+      "dir": "in",
+      "kind": "message",
+      "event": "message",
+      "data": {
+        "room": "lobby",
+        "user": "u1",
+        "text": "m2",
+        "seq": 2
+      },
+      "seq": 10
+    },
+    {
+      "tMs": 245,
+      "dir": "out",
+      "kind": "message",
+      "event": "join",
+      "data": {
+        "room": "lobby",
+        "user": "u1",
+        "since": 0
+      },
+      "ackId": "a4",
+      "seq": 11
+    },
+    {
+      "tMs": 246,
+      "dir": "in",
+      "kind": "message",
+      "event": "__ack",
+      "data": {
+        "ackId": "a4",
+        "ok": true
+      },
+      "seq": 12
+    },
+    {
+      "tMs": 246,
+      "dir": "in",
+      "kind": "message",
+      "event": "joined",
+      "data": {
+        "room": "lobby",
+        "user": "u1"
+      },
+      "seq": 13
+    },
+    {
+      "tMs": 246,
+      "dir": "in",
+      "kind": "message",
+      "event": "backlog",
+      "data": {
+        "room": "lobby",
+        "messages": [
+          {
+            "seq": 2,
+            "user": "u1",
+            "text": "m2"
+          }
+        ]
+      },
+      "seq": 14
+    },
+    {
+      "tMs": 246,
+      "dir": "in",
+      "kind": "message",
+      "event": "backlog",
+      "data": {
+        "room": "lobby",
+        "messages": [
+          {
+            "seq": 2,
+            "user": "u1",
+            "text": "m2"
+          }
+        ]
+      },
+      "seq": 15
+    },
+    {
+      "tMs": 306,
+      "dir": "out",
+      "kind": "message",
+      "event": "message",
+      "data": {
+        "room": "lobby",
+        "user": "u1",
+        "text": "m3"
+      },
+      "ackId": "a5",
+      "seq": 16
+    },
+    {
+      "tMs": 307,
+      "dir": "in",
+      "kind": "message",
+      "event": "__ack",
+      "data": {
+        "ackId": "a5",
+        "ok": true
+      },
+      "seq": 17
+    },
+    {
+      "tMs": 307,
+      "dir": "in",
+      "kind": "message",
+      "event": "message",
+      "data": {
+        "room": "lobby",
+        "user": "u1",
+        "text": "m3",
+        "seq": 3
+      },
+      "seq": 18
+    },
+    {
+      "tMs": 367,
+      "dir": "out",
+      "kind": "message",
+      "event": "message",
+      "data": {
+        "room": "dev",
+        "user": "u1",
+        "text": "d1"
+      },
+      "ackId": "a6",
+      "seq": 19
+    },
+    {
+      "tMs": 367,
+      "dir": "in",
+      "kind": "message",
+      "event": "__ack",
+      "data": {
+        "ackId": "a6",
+        "ok": true
+      },
+      "seq": 20
+    },
+    {
+      "tMs": 367,
+      "dir": "in",
+      "kind": "message",
+      "event": "message",
+      "data": {
+        "room": "dev",
+        "user": "u1",
+        "text": "d1",
+        "seq": 1
+      },
+      "seq": 21
+    },
+    {
+      "tMs": 428,
+      "dir": "out",
+      "kind": "message",
+      "event": "join",
+      "data": {
+        "room": "dev",
+        "user": "u1",
+        "since": 0
+      },
+      "ackId": "a7",
+      "seq": 22
+    },
+    {
+      "tMs": 428,
+      "dir": "in",
+      "kind": "message",
+      "event": "__ack",
+      "data": {
+        "ackId": "a7",
+        "ok": true
+      },
+      "seq": 23
+    },
+    {
+      "tMs": 428,
+      "dir": "in",
+      "kind": "message",
+      "event": "joined",
+      "data": {
+        "room": "dev",
+        "user": "u1"
+      },
+      "seq": 24
+    },
+    {
+      "tMs": 428,
+      "dir": "in",
+      "kind": "message",
+      "event": "backlog",
+      "data": {
+        "room": "dev",
+        "messages": []
+      },
+      "seq": 25
+    },
+    {
+      "tMs": 488,
+      "dir": "out",
+      "kind": "message",
+      "event": "message",
+      "data": {
+        "room": "dev",
+        "user": "u1",
+        "text": "d2"
+      },
+      "ackId": "a8",
+      "seq": 26
+    },
+    {
+      "tMs": 489,
+      "dir": "in",
+      "kind": "message",
+      "event": "__ack",
+      "data": {
+        "ackId": "a8",
+        "ok": true
+      },
+      "seq": 27
+    },
+    {
+      "tMs": 489,
+      "dir": "in",
+      "kind": "message",
+      "event": "message",
+      "data": {
+        "room": "dev",
+        "user": "u1",
+        "text": "d2",
+        "seq": 2
+      },
+      "seq": 28
+    },
+    {
+      "tMs": 1590,
+      "dir": "out",
+      "kind": "message",
+      "event": "join",
+      "data": {
+        "room": "lobby",
+        "user": "u1",
+        "since": 2
+      },
+      "ackId": "a9",
+      "seq": 29
+    },
+    {
+      "tMs": 1590,
+      "dir": "in",
+      "kind": "message",
+      "event": "__ack",
+      "data": {
+        "ackId": "a9",
+        "ok": true
+      },
+      "seq": 30
+    },
+    {
+      "tMs": 1591,
+      "dir": "in",
+      "kind": "message",
+      "event": "joined",
+      "data": {
+        "room": "lobby",
+        "user": "u1"
+      },
+      "seq": 31
+    },
+    {
+      "tMs": 1591,
+      "dir": "in",
+      "kind": "message",
+      "event": "backlog",
+      "data": {
+        "room": "lobby",
+        "messages": []
+      },
+      "seq": 32
+    },
+    {
+      "tMs": 1841,
+      "dir": "info",
+      "kind": "close",
+      "data": {
+        "code": 1005
+      },
+      "seq": 33
+    }
+  ]
+}

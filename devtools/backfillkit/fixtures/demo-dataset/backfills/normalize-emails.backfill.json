@@ -1,0 +1,14 @@
+{
+  "name": "normalize-emails",
+  "description": "trim + lowercase user emails (fixes padded and mixed-case addresses)",
+  "source": "fixtures/demo-dataset/users.jsonl",
+  "output": "data/out/normalize-emails/users.jsonl",
+  "batchKey": "id",
+  "batchSize": 250,
+  "throttleRowsPerSec": 2000,
+  "transform": "normalize-email",
+  "invariants": [
+    { "id": "INV-EMAIL-FORMAT", "check": "every row's email matches /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/ on output" },
+    { "id": "INV-COUNT", "check": "output row count equals source row count" }
+  ]
+}

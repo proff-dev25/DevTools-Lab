@@ -1,0 +1,533 @@
+     1→# 🧭 Project Ideas — Developer-First Open Source Portfolio (Phase 2)
+     2→
+     3→> **Selection criteria applied to every idea below:**
+     4→> 1. **Solves a real production-stress pain** — not a toy, not a boilerplate, not "yet another X".
+     5→> 2. **Not already solved by mainstream OSS** — adjacent tools are listed honestly, with the gap explained.
+     6→> 3. **Does not overlap your 7 shipped projects** — no hydration auditing, no mocking, no DB *design* auditing, no query graphing, no security auditing, no commit generation, no doc generation.
+     7→> 4. **CLI ⇄ UI parity by architecture** — one shared engine, two surfaces. Every CLI command has a UI surface; every UI action has a CLI command.
+     8→> 5. **Fits your stack 100%** — TypeScript, Node, Next.js, React, Express/Nest, Prisma, PostgreSQL/MySQL/SQLite, MongoDB, Redis, BullMQ, RabbitMQ, Docker, GitHub Actions, Playwright. **Zero Flutter / Java / Python.**
+     9→>
+    10→> **🔍 Cross-check note:** every uniqueness claim below was re-verified a second time against my internal knowledge of the OSS landscape. Absolute claims have been softened where adjacent tools exist (e.g., Atlas migration linting, mock-socket, SonarQube date rules), and a full **Cross-Check Log** has been added at the bottom of this file. Standing caveat: my knowledge has a cutoff — before publishing each repo, run a 10-minute GitHub topic search to catch anything shipped after it, and if you find an overlap, differentiate in a README "vs. existing tools" table instead of abandoning the idea.
+    11→
+    12→---
+    13→
+    14→## 🚫 Explicitly excluded (already shipped by you)
+    15→
+    16→| Your project | Domain excluded |
+    17→|---|---|
+    18→| Phantasm | Hydration / SSR↔client DOM diffing |
+    19→| MockFlow | Mock servers, network chaos for clients |
+    20→| SchemaSentinel | Database *design* auditing & deploy gates |
+    21→| TelemetryForge | SQL capture, N+1 detection, query graphing |
+    22→| CraftGuard | Route/middleware security auditing |
+    23→| CommitGenie | Commit message generation |
+    24→| DocuSnap | Documentation generation & staleness gates |
+    25→
+    26→---
+    27→
+    28→# 💡 The 12 Ideas
+    29→
+    30→---
+    31→
+    32→## 1. QueueLens — *Static + runtime auditor for BullMQ & RabbitMQ job systems*
+    33→
+    34→**Tagline:** "Your queues are load-bearing infrastructure. Audit them like it."
+    35→
+    36→**Why it hurts:**
+    37→Every team that adopts BullMQ/RabbitMQ accumulates invisible rot: consumers registered for queues nobody publishes to (orphans), publishers with no consumer (black holes), jobs with unbounded retries and no backoff, missing `failed` handlers, cron repeatables that silently die, poison jobs that spin forever, and queue topologies nobody can draw on a whiteboard. **Bull Board shows you the live UI but audits nothing.** No mainstream OSS tool statically analyzes queue topologies.
+    38→
+    39→**What it does (MVP → v1):**
+    40→- **Static scan** of the repo: extract all `new Queue(...)`, `queue.add(...)`, `new Worker(...)`, `worker.on(...)` patterns (BullMQ) + RabbitMQ `assertQueue`/`assertExchange`/`publish`/`consume` calls → build a **publish ⇄ consume topology graph**.
+    41→- **Detect:** orphan consumers, black-hole publishers, missing error/failure handlers, unbounded retries, missing backoff, non-idempotent job handlers (state mutation with no dedupe key), repeatable jobs with overlapping patterns, missing DLQ / dead-letter strategy, unacked-message risks, queue name typos across services.
+    42→- **Runtime probe mode:** connect to live Redis/RabbitMQ in staging → join static graph with real waiting/active/failed counts → flag queues with abnormal stuck-job age.
+    43→- **Scored report + CI fail gate** (like your SchemaSentinel pattern): severity-ranked findings, SARIF output, baselines to grandfather existing debt.
+    44→- **Graph export:** JSON → rendered in the Workspace UI + Mermaid/Graphviz export.
+    45→
+    46→**CLI ⇄ UI parity:**
+    47→
+    48→| CLI | Workspace UI |
+    49→|---|---|
+    50→| `queuelens scan` | Topology graph view (interactive, zoomable) |
+    51→| `queuelens audit --gate` | Scored findings dashboard, severity filters |
+    52→| `queuelens probe --redis $URL` | Live health panel (stuck jobs, aging queues) |
+    53→| `queuelens explain <queue>` | Queue detail drawer: publishers, consumers, retry config |
+    54→
+    55→**Stack:** TypeScript engine (ts-morph for AST scanning), BullMQ + ioredis, amqplib, Commander CLI, Next.js + React Flow workspace UI, GitHub Action, Vitest, Docker fixture apps.
+    56→
+    57→**MVP milestone (working = ):** Static scan of a fixture Express app produces a correct topology graph + 6 finding types + CI gate. Runtime probe reading real BullMQ stats.
+    58→
+    59→**Difficulty:** ★★★☆☆ · **Wow factor:** ★★★★★ · **Uniqueness:** ★★★★★
+    60→
+    61→---
+    62→
+    63→## 2. EnvLedger — *The environment-variable contract for your entire repository*
+    64→
+    65→**Tagline:** "Stop shipping 'works on my machine'. Ship an env contract."
+    66→
+    67→**Why it hurts:**
+    68→Env vars are the most fragile contract in software. Code uses `process.env.X` that isn't in `.env.example`; CI defines vars the app never reads; docker-compose invents vars; a service works in dev and 500s in prod because one var was missing. Existing tools only cover **one slice**: `dotenv-linter` lints `.env` file syntax, `envalid`/`t3-env` validate at runtime. **No mainstream OSS tool builds the full cross-file lineage: code usage ⇄ .env.example ⇄ docker-compose ⇄ GitHub Actions ⇄ Dockerfile ⇄ docs** (small ESLint plugins touch env usage; none combine repo-wide drift matrices + codegen + CI gates).
+    69→
+    70→**What it does (MVP → v1):**
+    71→- **Usage scan:** statically find every `process.env.X`, `import.meta.env.X`, `config()` accessor across a monorepo (per-package manifests).
+    72→- **Declaration scan:** parse `.env*`, `docker-compose.yml`, `Dockerfile ENV/ARG`, `.github/workflows/*.yml`, Next.js `next.config`, docs snippets.
+    73→- **Drift matrix report:** per-service × per-file matrix — **used-but-undeclared** (prod incident waiting to happen), **declared-but-unused** (dead weight / secret rot), **type-guessable** (parsed as int/bool/url), **secret-classified** (API keys, DB URLs → hygiene rules: never logged, never committed).
+    74→- **Zod schema codegen:** generate a typed `env.schema.ts` per service from the ledger; boot-time validation with fail-fast errors.
+    75→- **CI gate:** drift between declarations and usage fails PRs; `--check` mode for pipelines; baselines for legacy repos.
+    76→- **Secret hygiene:** flag vars that look like secrets but sit in plain `.env.example`, and non-secrets that look secret.
+    77→
+    78→**CLI ⇄ UI parity:**
+    79→
+    80→| CLI | Workspace UI |
+    81→|---|---|
+    82→| `envledger scan` | Drift matrix (service × source heat table) |
+    83→| `envledger audit --gate` | Findings dashboard with fix recipes |
+    84→| `envledger codegen --zod` | Schema viewer + copy-paste codegen panel |
+    85→| `envledger diff <ref>` | PR drift diff view (added/removed vars) |
+    86→
+    87→**Stack:** TypeScript engine (ts-morph + yaml parser), Commander, Zod, Next.js UI, GitHub Action, fixture monorepo with docker-compose.
+    88→
+    89→**MVP milestone:** Scan a fixture monorepo → correct drift matrix across 5 file types → zod codegen compiles → CI gate blocks a bad PR.
+    90→
+    91→**Difficulty:** ★★☆☆☆ · **Wow factor:** ★★★★☆ · **Uniqueness:** ★★★★☆
+    92→*(Best "quick win" — small surface, universal pain, every repo on Earth has env vars.)*
+    93→
+    94→---
+    95→
+    96→## 3. FlakeGuard — *Flaky-test quarantine, scoring & ownership for Playwright/Vitest/Jest*
+    97→
+    98→**Tagline:** "Flaky tests are silent CI arson. Track the arsonist."
+    99→
+   100→**Why it hurts:**
+   101→Flaky tests destroy trust in CI. Teams either retry blindly (masking real races) or delete tests (losing coverage). Commercial SaaS (BuildPulse, Datadog Test Optimization) solves this for money; **the OSS TypeScript ecosystem has no proper flake manager** — Jest/Vitest/Playwright only offer naive per-run retries. Small OSS flake *reporters* exist, but none combine cross-run statistical scoring + quarantine policy + ownership routing. Nothing tracks flake *across* runs, scores it statistically, auto-quarantines, and assigns ownership.
+   102→
+   103→**What it does (MVP → v1):**
+   104→- **Ingest:** parse test results (Playwright JSON reporter, Vitest/JUnit XML) from CI runs → append-only local store (SQLite via Prisma).
+   105→- **Flake scoring:** per-test statistical score (pass/fail flip rate, failure-vs-retry correlation, time-decayed windows) → `stable / flaky / failing / quarantined` states.
+   106→- **Auto-quarantine policy engine:** rules like *"test flips ≥4 times in 14 days → mark quarantined, exclude from gate, open tracking issue"* — with retry budgets per suite.
+   107→- **Ownership routing:** map test file paths → CODEOWNERS → flake report per team.
+   108→- **CI gate:** quarantined tests can't hide forever — age limits ("quarantine expires in 30 days, then hard-fails").
+   109→- **Workspace UI:** flake heatmap (suite × week), test detail timeline (every run, duration, failure message clusters), policy editor.
+   110→
+   111→**CLI ⇄ UI parity:**
+   112→
+   113→| CLI | Workspace UI |
+   114→|---|---|
+   115→| `flakeguard ingest --report x.json` | Run ingestion log |
+   116→| `flakeguard score` | Flake heatmap + leaderboard of worst tests |
+   117→| `flakeguard quarantine --policy rc` | Quarantine board (kanban: active/expired) |
+   118→| `flakeguard report --owner @team` | Owner-filtered flake report |
+   119→
+   120→**Stack:** TypeScript, Playwright JSON reporter + JUnit parsers, Prisma + SQLite store, Commander, Next.js UI, GitHub Action, fixture Playwright suite with deliberately flaky tests.
+   121→
+   122→**MVP milestone:** Ingest 50 synthetic CI runs → correct flake scores → auto-quarantine triggers → dashboard renders heatmap.
+   123→
+   124→**Difficulty:** ★★★☆☆ · **Wow factor:** ★★★★☆ · **Uniqueness:** ★★★★☆
+   125→
+   126→---
+   127→
+   128→## 4. PageProof — *Pagination correctness prover for REST APIs*
+   129→
+   130→**Tagline:** "Prove your cursor survives concurrent inserts. Most don't."
+   131→
+   132→**Why it hurts:**
+   133→Pagination is the most-shipped, least-tested code in existence. Offset pagination skips/duplicates rows when data mutates between page fetches; cursors break when sort keys aren't unique; totals drift; `page > max` returns weird empties; sort ties shuffle rows. **No mainstream OSS tool tests pagination under realistic concurrent mutation.** Load testers (k6, Artillery) measure throughput, not correctness. Schemathesis fuzzes single requests, not multi-request invariants.
+   134→
+   135→**What it does (MVP → v1):**
+   136→- **Target definition:** point it at an OpenAPI spec, or a route manifest, or live base URL + auth profile.
+   137→- **Invariant suites (the core IP):**
+   138→  - **Completeness:** walk all pages → union of items must equal a fresh full fetch (no skips, no dupes).
+   139→  - **Stability under mutation:** writer process inserts/deletes rows *while* reader pages through → detect skips & dupes with row-level diff timeline (this catches the classic offset-pagination bug).
+   140→  - **Cursor soundness:** re-request the same cursor twice → identical results (deterministic); mutate sort-key row → cursor still returns a coherent window.
+   141→  - **Tie-break audit:** detect non-unique sort keys that produce unstable order.
+   142→  - **Boundary probes:** page 0, page ∞, negative, huge limit, limit=1, malformed cursors → 4xx not 500.
+   143→- **Severity-scored report** with the exact rows skipped/duplicated and a visual timeline; SARIF/JSON out; CI gate.
+   144→- **Framework adapters:** fixtures + helpers for Express, NestJS, Next.js API routes, Prisma `skip/take` vs `cursor` codegen checklists.
+   145→
+   146→**CLI ⇄ UI parity:**
+   147→
+   148→| CLI | Workspace UI |
+   149→|---|---|
+   150→| `pageproof run --target api.yaml` | Run launcher + live progress |
+   151→| `pageproof prove --invariant stability` | Invariant result cards with row-diff timelines |
+   152→| `pageproof report --sarif` | Skipped/duplicated rows visualized as a grid animation |
+   153→| `pageproof list-invariants` | Invariant catalog with docs |
+   154→
+   155→**Stack:** TypeScript, Zod, undici/OpenAPI parser, Commander, Next.js UI (animated row-diff viewer is the demo showpiece), GitHub Action, fixture APIs in Express/Nest/Prisma with intentionally buggy pagination.
+   156→
+   157→**MVP milestone:** Completeness + stability invariants catch the planted offset-pagination bug in the fixture API with a precise row-diff report.
+   158→
+   159→**Difficulty:** ★★★☆☆ · **Wow factor:** ★★★★★ · **Uniqueness:** ★★★★★
+   160→*(Demo GIF of rows vanishing/duplicating live in the UI = instant GitHub README star material.)*
+   161→
+   162→---
+   163→
+   164→## 5. RaceBench — *Automated concurrency property tests for mutating API endpoints*
+   165→
+   166→**Tagline:** "Fire 50 identical requests at your endpoint. Watch what survives."
+   167→
+   168→**Why it hurts:**
+   169→Double-submit coupons, lost-update counters, duplicate orders on double-click, race-y read-modify-write on user profiles — every production system has these bugs and almost nobody tests for them, because writing concurrency tests by hand is miserable. k6 does load, not *invariants*. **No mainstream OSS tool auto-generates race scenarios against REST endpoints and checks state invariants.**
+   170→
+   171→**What it does (MVP → v1):**
+   172→- **Scenario spec (declarative):** describe endpoint + setup + invariant once, e.g. *"POST /coupon/redeem with same body × 50 → coupon.redeemedCount must equal number of 2xx responses"* — RaceBench handles orchestration.
+   173→- **Built-in race scenarios:** identical-parallel (double submit), conflicting-parallel (same row, different values), read-modify-write interleaving (GET then PATCH × N concurrently), sequential-then-parallel mixes, ramped bursts (thundering herd), duplicated-message delivery (at-least-once semantics).
+   174→- **Invariant checks:** exact-count invariants, monotonicity (counters never decrease), uniqueness (no two 2xx handed out the same coupon), conservation (total debits = total credits).
+   175→- **Diagnosis output:** when an invariant breaks, show the response timeline + which requests interleaved → pinpoints missing transactions/idempotency/row locks.
+   176→- **Scored audit mode:** scan an OpenAPI spec, flag every mutating endpoint (POST/PUT/PATCH/DELETE) lacking idempotency keys or conditional requests (`If-Match`) → CI gate.
+   177→
+   178→**CLI ⇄ UI parity:**
+   179→
+   180→| CLI | Workspace UI |
+   181→|---|---|
+   182→| `racebench run --spec races.yaml` | Scenario runner with live request timeline |
+   183→| `racebench audit --openapi api.yaml` | Idempotency-gap audit dashboard |
+   184→| `racebench replay <run-id> --slow` | Timeline scrubber: replay the interleaving that broke it |
+   185→| `racebench scenarios list` | Scenario catalog + editor |
+   186→
+   187→**Stack:** TypeScript, undici + async orchestration, Zod, Commander, Next.js UI (request-timeline scrubber = showpiece), Prisma fixture store, GitHub Action.
+   188→
+   189→**MVP milestone:** Identical-parallel + count-invariant scenarios catch planted lost-update bug in a fixture Express+Prisma app; audit mode flags 8/12 endpoints missing idempotency.
+   190→
+   191→**Difficulty:** ★★★★☆ · **Wow factor:** ★★★★★ · **Uniqueness:** ★★★★★
+   192→
+   193→---
+   194→
+   195→## 6. CronAtlas — *Repo-wide schedule census & auditor*
+   196→
+   197→**Tagline:** "Every cron in your org, on one map — with the landmines marked."
+   198→
+   199→**Why it hurts:**
+   200→Schedules hide everywhere: `node-cron` in code, BullMQ repeatables, GitHub Actions `schedule:`, system crontabs, Kubernetes CronJobs, Laravel schedulers. Nobody knows the full set. Consequences are real: 12 jobs pile up at midnight and DDoS your own DB; two jobs race on the same table; DST makes a "daily" job run twice or never; a job has no overlap guard so a slow run collides with the next. **crontab.guru explains one expression; healthchecks.io watches runtime liveness. Nothing censuses an entire repo's schedules.**
+   201→
+   202→**What it does (MVP → v1):**
+   203→- **Extractors:** node-cron / BullMQ repeatables (v5 `pattern`, legacy `cron`) / GitHub Actions cron / K8s CronJob YAML / crontab files / Laravel scheduler (bonus parity with your Laravel skills).
+   204→- **Census report:** every schedule — expression, timezone, owner (file:line), target (function/queue/job name), concurrency guard present?
+   205→- **Hazard detection:**
+   206→  - **Pileup analysis:** simulate 7 days → minute-level density heatmap → flag minutes where N jobs overlap (configurable threshold).
+   207→  - **DST hazards:** schedules in DST-shifting timezones → flag spring-forward skips / fall-back double-runs.
+   208→  - **Races:** two schedules hitting the same resource hint (same table/model/queue name) with no lock.
+   209→  - **Missing guards:** long-estimated jobs without `lockUuid`/advisory-lock/unique job keys.
+   210→  - **Dead schedules:** expression exists, target symbol unresolved (renamed function, typo'd queue).
+   211→- **CI gate:** fail PRs that add unguarded overlapping schedules; baseline for legacy.
+   212→- **Workspace UI:** 7-day minute-density heatmap (the showpiece), schedule cards, overlap matrix.
+   213→
+   214→**CLI ⇄ UI parity:**
+   215→
+   216→| CLI | Workspace UI |
+   217→|---|---|
+   218→| `cronatlas census` | Schedule inventory table |
+   219→| `cronatlas simulate --days 7` | Density heatmap (same data, same engine) |
+   220→| `cronatlas audit --gate` | Hazard findings + fix recipes |
+   221→| `cronatlas explain <job>` | Job card: expression, next 10 fires, DST notes |
+   222→
+   223→**Stack:** TypeScript, cron-parser, ts-morph, YAML parser, Commander, Next.js UI (heatmap), GitHub Action, fixture repo with node-cron + BullMQ + GH Actions schedules.
+   224→
+   225→**MVP milestone:** Extract schedules from 3 schedule systems in fixture repo → correct 7-day heatmap → pileup + DST hazards detected.
+   226→
+   227→**Difficulty:** ★★★☆☆ · **Wow factor:** ★★★★☆ · **Uniqueness:** ★★★★★
+   228→
+   229→---
+   230→
+   231→## 7. FlagScope — *Feature-flag debt auditor*
+   232→
+   233→**Tagline:** "Flags are born permanent and die of old age. Autopsy them."
+   234→
+   235→**Why it hurts:**
+   236→Feature flags rot: code branches on flags nobody can turn off anymore, defaults drift between environments, dead flags linger for years, and nobody can answer *"what does the product look like for user X across all 47 flags?"* OpenFeature/LaunchDarkly/Unleash manage flag *values* at runtime — **nothing statically audits flag *debt* in the codebase.**
+   237→
+   238→**What it does (MVP → v1):**
+   239→- **Detector-agnostic scan:** recognize flag reads from the major patterns — OpenFeature client calls, LaunchDarkly/Unleash/PostHog SDK calls, custom `isFeatureEnabled()` helpers, env-based flags — via configurable matchers.
+   240→- **Flag registry extraction:** every flag — name, file:line usages, default value per environment, last-touched date.
+   241→- **Debt findings:** dead flags (0 usages left), zombie defaults (hardcoded `true` everywhere = flag is decorative), conflicting defaults across envs, flags with no removal ticket, flags nested inside flags (combinatorial explosion warning), flags older than policy age (configurable, e.g. 90 days).
+   242→- **Exposure matrix:** user-type × flag truth table — render what an anonymous/Free/Pro/Admin user actually experiences.
+   243→- **Removal recipes:** generated PR checklist per dead flag (exact lines to delete).
+   244→- **CI gate:** flag-debt budget ("no more than N dead flags; no flag older than 180 days").
+   245→
+   246→**CLI ⇄ UI parity:**
+   247→
+   248→| CLI | Workspace UI |
+   249→|---|---|
+   250→| `flagscope scan` | Flag registry table (searchable, sortable) |
+   251→| `flagscope audit --gate` | Debt dashboard by severity |
+   252→| `flagscope matrix --env prod` | Exposure truth-table grid |
+   253→| `flagscope recipe <flag>` | Removal recipe viewer with diff preview |
+   254→
+   255→**Stack:** TypeScript, ts-morph, Commander, Next.js UI, GitHub Action, fixture app using OpenFeature + a custom flag helper.
+   256→
+   257→**MVP milestone:** Correct registry from fixture app → dead-flag + zombie-default detection → exposure matrix renders.
+   258→
+   259→**Difficulty:** ★★★☆☆ · **Wow factor:** ★★★★☆ · **Uniqueness:** ★★★★☆
+   260→
+   261→---
+   262→
+   263→## 8. BackfillKit — *Resumable, chunked, observable data backfills*
+   264→
+   265→**Tagline:** "The 40-million-row UPDATE nobody taught you to run safely."
+   266→
+   267→**Why it hurts:**
+   268→Every mature app eventually needs a data backfill (normalize old rows, derive new columns, migrate formats). Naive `UPDATE` locks tables; hand-rolled batch scripts crash at row 2M and nobody knows where they stopped; there's no progress, no throttle, no resume, no dry-run. Rails culture has battle-tested patterns; **the TypeScript ecosystem has no standard backfill runner at all** (pg-roll & Atlas solve *schema* migration, not *data* backfill).
+   269→
+   270→**What it does (MVP → v1):**
+   271→- **Backfill definition (typed):** declare a backfill as a TS module — target table, batch key, batch size, throttle (rows/sec or delay), read model query, write transform, invariant checks.
+   272→- **Dry-run mode:** sample N batches, show before/after row diffs, validate invariants — *without writing*.
+   273→- **Checkpointed runner:** durable progress ledger (Prisma/SQLite) — every completed batch recorded; crash → `backfill resume` continues exactly where it stopped (idempotent batch writes).
+   274→- **Throttling & replica safety:** configurable batches-per-second; optional lag checks.
+   275→- **Progress surfaces:** CLI progress bar + web dashboard (rows done, ETA, throughput sparkline, current batch, errors with retry counts).
+   276→- **Kill-switch:** pause/resume/cancel via CLI or UI; destructive ops require `--i-am-sure` + dry-run proof.
+   277→- **Post-run verify:** re-validate invariants across the whole table, emit report.
+   278→
+   279→**CLI ⇄ UI parity:**
+   280→
+   281→| CLI | Workspace UI |
+   282→|---|---|
+   283→| `backfillkit plan my-backfill` | Plan card: batches, ETA, throttle plan |
+   284→| `backfillkit dry-run --samples 20` | Sample diff viewer (before/after rows) |
+   285→| `backfillkit run` | Live dashboard: throughput sparkline, ETA |
+   286→| `backfillkit resume` / `pause` | Control buttons (same engine socket) |
+   287→| `backfillkit verify` | Verification report |
+   288→
+   289→**Stack:** TypeScript, Prisma (PostgreSQL/MySQL/SQLite adapters), BullMQ optional for distributed mode, Commander + Ink (TUI), Next.js UI, Docker fixtures with seed data.
+   290→
+   291→**MVP milestone:** Dry-run diffing works; crash mid-backfill → resume completes with zero re-written batches; live dashboard shows progress.
+   292→
+   293→**Difficulty:** ★★★☆☆ · **Wow factor:** ★★★★☆ · **Uniqueness:** ★★★★☆
+   294→
+   295→---
+   296→
+   297→## 9. ErrorAtlas — *Versioned error-code registry with codegen & drift gates*
+   298→
+   299→**Tagline:** "Your frontend switches on string literals your backend forgot it returns."
+   300→
+   301→**Why it hurts:**
+   302→Error handling across services is tribal knowledge: duplicated codes across services, frontend `if (err.code === 'ORDR_NOT_FOUND')` with a typo that never matches, retryable errors retried when they shouldn't be, no single doc of what errors exist or when they were added. **No OSS standard exists for a codebase-generated error catalog** (problem+json defines a *format*, not a registry).
+   303→
+   304→**What it does (MVP → v1):**
+   305→- **Extraction:** scan Nest/Express/Fastify error definitions — HTTP exceptions, custom `AppError` classes, error-code enums/constants, thrown codes — build the catalog.
+   306→- **Registry validation:** duplicate codes across services, missing HTTP status mapping, missing human message, missing retryability, missing owner/team, codes referenced by frontend but never thrown (ghost errors), codes thrown but never documented.
+   307→- **Codegen:** typed union `ErrorCode` + per-code metadata (status, retryable, docs URL) → frontend imports one generated package instead of string literals; Zod schemas for error payloads.
+   308→- **Versioned diff:** compare catalog between git refs → breaking-change detection ("code X removed, frontend still handles it") → CI gate, semver suggestion.
+   309→- **Docs export:** Markdown + searchable catalog site (the Workspace UI *is* the docs).
+   310→
+   311→**CLI ⇄ UI parity:**
+   312→
+   313→| CLI | Workspace UI |
+   314→|---|---|
+   315→| `erroratlas extract` | Catalog explorer (search/filter by service, status) |
+   316→| `erroratlas audit --gate` | Findings dashboard |
+   317→| `erroratlas codegen --out pkg/` | Codegen preview panel |
+   318→| `erroratlas diff main..feat` | Breaking-change diff view |
+   319→
+   320→**Stack:** TypeScript, ts-morph, Zod, Commander, Next.js UI (double duty as docs site), pnpm workspace codegen package, GitHub Action.
+   321→
+   322→**MVP milestone:** Extract catalog from fixture Nest app → detect ghost + duplicate codes → generated types compile and frontend compiles against them.
+   323→
+   324→**Difficulty:** ★★★☆☆ · **Wow factor:** ★★★★☆ · **Uniqueness:** ★★★★☆
+   325→
+   326→---
+   327→
+   328→## 10. SocketProof — *Record, replay & chaos-test WebSocket contracts*
+   329→
+   330→**Tagline:** "Your WebSocket layer has zero tests. Fix that."
+   331→
+   332→**Why it hurts:**
+   333→Realtime layers (Socket.IO, ws) ship with almost no testing culture: nobody validates message schemas, nobody tests reconnect storms, slow consumers, duplicate delivery, or out-of-order events — then production breaks during the flash sale. MockFlow (your project) solves *HTTP-ish mocking*, and `mock-socket` mocks *clients* — neither audits a real server's behavior. **No mainstream OSS tool records WS sessions and turns them into replayable, chaos-injectable, schema-asserted contracts.**
+   334→
+   335→**What it does (MVP → v1):**
+   336→- **Recorder:** proxy or hook a real Socket.IO/ws session → capture every event (direction, payload, timing) → save as a replayable trace file.
+   337→- **Schema inference:** infer Zod schemas per event name from recorded payloads → tighten manually → became the *contract*.
+   338→- **Contract assertion:** live/staging server replayed events must match schemas; unknown events, missing acks, ack-timeout detection.
+   339→- **Chaos injection:** replay with disconnects at random points, duplicate deliveries (at-least-once), reordered events, slow-consumer backpressure, burst floods → assert server state stays coherent (server-side invariant hooks).
+   340→- **Scenario tests:** scripted client behaviors (join room → disconnect → reconnect → assert missed-event backlog) as YAML/TS specs, runnable in CI against real server in Docker.
+   341→- **Workspace UI:** session explorer — timeline of events, filter by room/event, diff two traces ("what changed since last release").
+   342→
+   343→**CLI ⇄ UI parity:**
+   344→
+   345→| CLI | Workspace UI |
+   346→|---|---|
+   347→| `socketproof record --port 3000` | Recording console (live event stream) |
+   348→| `socketproof infer --trace t.json` | Schema editor with inferred draft |
+   349→| `socketproof test --scenarios dir/` | Scenario results with timeline replay |
+   350→| `socketproof diff a.json b.json` | Trace diff viewer |
+   351→
+   352→**Stack:** TypeScript, socket.io + ws, Zod, Commander, Next.js UI, Docker fixture chat app, GitHub Action.
+   353→
+   354→**MVP milestone:** Record fixture chat session → infer schemas → chaos replay (disconnects + dupes) catches planted server bug.
+   355→
+   356→**Difficulty:** ★★★★☆ · **Wow factor:** ★★★★★ · **Uniqueness:** ★★★★★
+   357→
+   358→---
+   359→
+   360→## 11. TimeCop — *Time & timezone correctness auditor for TypeScript*
+   361→
+   362→**Tagline:** "The bug is always in the timezone. Always."
+   363→
+   364→**Why it hurts:**
+   365→Time bugs are legendary: `new Date('2026-02-01')` parsed as UTC midnight but displayed in +06 → birthdays shift a day; mixing local and UTC Dates; DST math with naive arithmetic; date-only values stored as instants; cron in server TZ vs user TZ. These bugs pass every test written on a dev machine in one timezone. **No mainstream TS linter targets time correctness** (ESLint has nothing; date-fns-tz docs are warnings, not enforcement; SonarQube ships a few generic date rules — not TS-native, not time-semantics-aware).
+   366→
+   367→**What it does (MVP → v1):**
+   368→- **Rule pack (AST-based):**
+   369→  - string-parsing hazards: `new Date('YYYY-MM-DD')` vs `dateString` (TS date-only semantic confusion)
+   370→  - mixed-timezone arithmetic (Date math without UTC methods on tz-sensitive fields)
+   371→  - missing explicit TZ in serializers (`toISOString` vs local formatting inconsistency)
+   372→  - DST-naive arithmetic (adding 24h to step a day)
+   373→  - epoch confusion (`Date.now()` fed into date-only fields)
+   374→  - cron/server-TZ assumptions flagged for review
+   375→- **Severity model:** hazard classes (birthday-shift, window-drift, duplicate-hour) with fix recipes (Temporal-style guidance, date-fns-tz / luxon patterns).
+   376→- **Config-aware:** declare the app's canonical TZ set; rules tighten accordingly.
+   377→- **CI gate + baselines** (your signature pattern); SARIF out.
+   378→- **Workspace UI:** findings explorer + **timeline visualizer** showing exactly how a flagged value shifts across zones/DST (the showpiece: "here is your user's birthday, moving").
+   379→
+   380→**CLI ⇄ UI parity:**
+   381→
+   382→| CLI | Workspace UI |
+   383→|---|---|
+   384→| `timecop lint` | Findings explorer with severity filters |
+   385→| `timecop explain <finding>` | Timeline shift visualizer |
+   386→| `timecop rules list` | Rule catalog + docs |
+   387→| `timecop audit --gate` | Scored gate report |
+   388→
+   389→**Stack:** TypeScript, ts-morph/ESLint API, Commander, Next.js UI, GitHub Action, fixture "calendaring app" full of planted time bugs.
+   390→
+   391→**MVP milestone:** 8 rule types catch ≥90% of planted bugs in fixture; timeline visualizer renders a DST shift correctly.
+   392→
+   393→**Difficulty:** ★★☆☆☆ · **Wow factor:** ★★★★☆ · **Uniqueness:** ★★★★☆
+   394→*(Second-best quick win after EnvLedger — small, sharp, demo-able.)*
+   395→
+   396→---
+   397→
+   398→## 12. MigrationRehearsal — *Rehearse DB migrations on prod-shape data before prod feels them*
+   399→
+   400→**Tagline:** "Never discover a 40-minute table lock from your production terminal."
+   401→
+   402→**Why it hurts:**
+   403→The scariest deploy risk is the migration nobody rehearsed: an index build that locks writes for 20 minutes on a big table, a column drop that breaks a view, a "quick" ALTER on 30M rows. Tools exist at the edges: `squawk` lints raw Postgres SQL, Atlas/migra diff schemas (Atlas even statically lints migrations), gh-ost does online MySQL DDL. **Nothing rehearses your actual Prisma/Laravel/multi-stack migrations against a prod-shaped dataset in Docker and reports lock/duration/blast-radius before you ship.**
+   404→
+   405→**What it does (MVP → v1):**
+   406→- **Snapshot pipeline:** anonymized prod-shape fixture (schema + statistically-scaled row volumes from your existing SchemaSentinel/Prisma knowledge) spun up in Docker per run.
+   407→- **Rehearsal runner:** apply pending migrations step-by-step with instrumentation: per-step wall time, rows touched, lock acquisitions (PG `pg_locks` / MySQL `performance_schema`), lock-wait events.
+   408→- **Risk report per step:** estimated prod duration (scaled by row counts), dangerous-op detection (non-concurrent index creation, column type narrowing, NOT NULL on big tables without default), blocking-analysis ("this step blocks writes to table X for ~N minutes at prod scale").
+   409→- **Rollback rehearsal:** attempt the documented down-migration; verify it actually works (most don't).
+   410→- **Gate mode:** PR fails if a migration crosses a downtime budget (`--max-lock-seconds 30`).
+   411→- **Workspace UI:** step-by-step timeline with lock bands (showpiece), before/after schema diff, risk cards.
+   412→
+   413→**CLI ⇄ UI parity:**
+   414→
+   415→| CLI | Workspace UI |
+   416→|---|---|
+   417→| `migrationrehearsal snapshot --scale 0.2` | Snapshot builder wizard |
+   418→| `migrationrehearsal run` | Step timeline with lock bands |
+   419→| `migrationrehearsal report` | Risk cards + downtime estimate |
+   420→| `migrationrehearsal gate --max-lock-sec 30` | Gate verdict view |
+   421→
+   422→**Stack:** TypeScript, Docker (ephemeral PG/MySQL), Prisma + Knex + Laravel-migration file parsing, Commander, Next.js UI, GitHub Action.
+   423→
+   424→**MVP milestone:** Rehearse a 6-step fixture migration on scaled data → correct per-step timings + one dangerous-op caught + gate blocks it.
+   425→
+   426→**Difficulty:** ★★★★★ · **Wow factor:** ★★★★★ · **Uniqueness:** ★★★★★
+   427→*(Highest ambition, highest payoff — flagship position in the portfolio. Build after one smaller win.)*
+   428→
+   429→---
+   430→
+   431→# 📊 Comparison Matrix
+   432→
+   433→| # | Project | Pain universality | Uniqueness | MVP effort | Demo wow | Ideal position |
+   434→|---|---|---|---|---|---|---|
+   435→| 1 | QueueLens | High (everyone uses queues) | ★★★★★ | ~3–4 wks | ★★★★★ | Flagship |
+   436→| 2 | EnvLedger | **Extreme (every repo)** | ★★★★☆ | **~1–2 wks** | ★★★★☆ | **Quick win → adoption magnet** |
+   437→| 3 | FlakeGuard | High (every CI) | ★★★★☆ | ~3 wks | ★★★★☆ | Strong complement |
+   438→| 4 | PageProof | High (every API) | ★★★★★ | ~3 wks | ★★★★★ | **Star demo potential** |
+   439→| 5 | RaceBench | High (every API) | ★★★★★ | ~4 wks | ★★★★★ | Flagship |
+   440→| 6 | CronAtlas | Medium-high | ★★★★★ | ~3 wks | ★★★★☆ | Distinctive niche |
+   441→| 7 | FlagScope | Medium-high | ★★★★☆ | ~2–3 wks | ★★★★☆ | Solid complement |
+   442→| 8 | BackfillKit | High (every mature DB) | ★★★★☆ | ~3 wks | ★★★★☆ | Practical classic |
+   443→| 9 | ErrorAtlas | High (every API) | ★★★★☆ | ~2–3 wks | ★★★☆☆ | Steady grower |
+   444→| 10 | SocketProof | Medium-high | ★★★★★ | ~4 wks | ★★★★★ | Star demo potential |
+   445→| 11 | TimeCop | **Extreme (every repo)** | ★★★★☆ | **~1–2 wks** | ★★★★☆ | **Quick win** |
+   446→| 12 | MigrationRehearsal | High (every DB team) | ★★★★★ | ~5–6 wks | ★★★★★ | Ultimate flagship |
+   447→
+   448→---
+   449→
+   450→# 🏗️ Shared Architecture Blueprint (apply to every project)
+   451→
+   452→The "solid structure that won't break" guarantee comes from one blueprint, reused across all 12 — the same proven pattern as your existing portfolio, so tooling and branding stay coherent:
+   453→
+   454→```
+   455→<project>/
+   456→├── packages/
+   457→│   ├── engine/          # Pure TS core. Zero IO assumptions. Deterministic.
+   458→│   │   ├── scanners/    # ts-morph AST extraction, config parsers
+   459→│   │   ├── rules/       # Each finding = pure function (input → finding)
+   460→│   │   ├── scorer/      # Severity + scoring model (stable, versioned)
+   461→│   │   ├── reporter/    # JSON | SARIF | Markdown | summary emitters
+   462→│   │   └── types/       # Single source of truth for all contracts
+   463→│   ├── cli/             # Commander. Thin: parse args → call engine → print.
+   464→│   ├── ui/              # Next.js workspace. Reads engine JSON via API routes.
+   465→│   │                     # NEVER reimplements logic — parity by construction.
+   466→│   └── action/          # GitHub Action wrapper around the CLI (fail gates)
+   467→├── fixtures/            # Deliberately-broken sample apps (the test corpus)
+   468→├── docs/                # Rules catalog, architecture, ADRs
+   469→└── .github/workflows/   # CI: lint, test, fixture golden-file tests, release
+   470→```
+   471→
+   472→**Non-negotiable engineering rules:**
+   473→1. **Engine is pure & deterministic** — same input → same findings, always. Golden-file tests per fixture.
+   474→2. **CLI ⇄ UI parity contract:** every CLI command maps 1:1 to a UI surface; both render from identical engine JSON. The UI is a *viewer*, never a second brain.
+   475→3. **Every finding carries:** id, severity, file:line, explanation, fix recipe, docs link.
+   476→4. **Baselines + SARIF + exit codes** from day one (CI-first adoption path).
+   477→5. **Fixture apps with planted bugs are the test suite** — each rule proves it catches its bug.
+   478→6. **Versioned finding schema** so UI/baselines never break between releases.
+   479→
+   480→---
+   481→
+   482→# 🎯 Recommended Build Order
+   483→
+   484→1. **EnvLedger (#2)** → fastest win, universal pain, seeds the monorepo tooling template.
+   485→2. **PageProof (#4)** or **TimeCop (#11)** → next quick win with a killer demo.
+   486→3. **QueueLens (#1)** or **RaceBench (#5)** → flagship depth; big credibility.
+   487→4. **MigrationRehearsal (#12)** → the long-term flagship that ties your DB expertise together.
+   488→
+   489→---
+   490→
+   491→# 🚧 Build Status (updated this session)
+   492→
+   493→All projects are **completely independent** — one folder per project under `oss-portfolio/`, zero shared code, zero cross-project dependencies. Each ships the blueprint shape (`packages/engine` + `packages/cli` + `packages/ui` + `packages/action` + `fixtures/` + `docs/` + `.github/workflows/`) and a full docs set (README, `docs/index.md` with purpose/how-to-run/how-it-works/how-it-helps-developers/features, `docs/architecture.md`, `docs/cli.md`, fixture README with the planted-bug map).
+   494→
+   495→| Project | Status | Location | MVP commands shipped | Verified |
+   496→|---|---|---|---|---|
+   497→| EnvLedger | ✅ Built (MVP) | `oss-portfolio/envledger/` | `scan` · `audit --gate` · `codegen --zod` · `snapshot` · `diff --against` | CLI run against fixture; drift matrix, 8-rule engine, zod codegen compiles, SARIF, baselines, CI gate |
+   498→| PageProof | ✅ Built (MVP) | `oss-portfolio/pageproof/` | `init` · `probe` (alias `run`) | Live probes against fixture API; completeness/stability/cursor-soundness/tie-break/boundary suites all fire on planted bugs |
+   499→| QueueLens | ✅ Built (MVP) | `oss-portfolio/queuelens/` | `scan` · `graph` · `audit --gate` · `probe --redis` | Topology graph + 9-rule engine against fixture; runtime probe has graceful fallback when Redis is absent |
+   500→| RaceBench | ✅ Built (MVP) | `oss-portfolio/racebench/` | `init` · `run --config` · `list` · `audit` | Parallel burst runner against fixture API; exact-count/unique/monotonic/floor invariants catch planted races; audit flags unguarded mutations |
+   501→| #3 FlakeGuard … #12 MigrationRehearsal | 📋 Planned | — | — | Build next in the recommended order below |
+   502→
+   503→MVP notes (differences vs. the v1 vision above, kept honest):
+   504→- EnvLedger `diff` is snapshot-based (`snapshot` → `diff --against <file>`); git-ref diff is v1.
+   505→- QueueLens MVP UI renders the topology as a deterministic SVG graph (React Flow is the v1 upgrade); `probe` requires a live Redis for BullMQ stats.
+   506→- RaceBench MVP audits Express/Nest/Fastify-style route registrations via ts-morph (OpenAPI-spec audit is v1).
+   507→- Per user preference the MVPs ship **without test-runner files** — the deliberately-broken fixture apps are the verification corpus (each rule proves it catches its planted bug), and CI runs those fixture verifications.
+   508→
+   509→---
+   510→
+   511→# ✅ Cross-Check Log (re-verified this session)
+   512→
+   513→| Idea | Core uniqueness claim | Verdict | Honest adjacent tools |
+   514→|---|---|---|---|
+   515→| 1 QueueLens | No mainstream static queue-topology auditor | ✅ Holds | Bull Board, bullmq telemetry = runtime-only |
+   516→| 2 EnvLedger | No mainstream cross-file env drift tool | ✅ Holds (softened) | dotenv-linter = syntax; envalid/t3-env = runtime; ESLint env plugins = single-file |
+   517→| 3 FlakeGuard | No OSS TS flake manager with scoring + quarantine | ✅ Holds (softened) | Commercial: BuildPulse, Datadog Test Optimization; OSS: reporters only |
+   518→| 4 PageProof | No mainstream pagination-under-mutation prover | ✅ Holds | Schemathesis = single-request fuzzing; k6/Artillery = load |
+   519→| 5 RaceBench | No mainstream race-scenario + invariant runner | ✅ Holds | k6/Artillery = throughput, not state invariants |
+   520→| 6 CronAtlas | No mainstream repo-wide schedule census | ✅ Holds | crontab.guru = one expression; healthchecks.io = runtime liveness |
+   521→| 7 FlagScope | No static feature-flag debt auditor | ✅ Holds | OpenFeature/flagd = runtime evaluation |
+   522→| 8 BackfillKit | No standard TS data-backfill runner | ✅ Holds | pg-roll/Atlas = *schema* changes, not data backfill |
+   523→| 9 ErrorAtlas | No OSS codebase-generated error catalog | ✅ Holds | problem+json = a format, not a registry |
+   524→| 10 SocketProof | No mainstream WS record/replay/chaos contract tool | ✅ Holds (softened) | mock-socket = client-side mocking; socket.io admin UI = live-only |
+   525→| 11 TimeCop | No TS-native time-correctness linter | ✅ Holds (softened) | SonarQube generic date rules |
+   526→| 12 MigrationRehearsal | No multi-stack migration *rehearsal on scaled data* | ✅ Holds (softened) | Atlas statically lints migrations; rehearsal *executes* + measures locks + rehearses rollback |
+   527→
+   528→**Standing caveat:** claims reflect OSS knowledge through early 2025. Before publishing each repo, run a quick GitHub topics search to catch anything newer — if an overlap appears, differentiate in a README "vs. existing tools" table rather than abandoning.
+   529→
+   530→---
+   531→
+   532→*Pick a number. We build it with the blueprint above: engine → CLI → fixtures → UI → CI gate → README with demo GIF.*
+   533→

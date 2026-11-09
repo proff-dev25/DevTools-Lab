@@ -1,0 +1,1919 @@
+{
+  "meta": {
+    "tool": "flakeguard",
+    "version": "0.1.0",
+    "generatedAt": "2026-11-09T12:17:34.189Z",
+    "runsIngested": 48,
+    "codeownersLoaded": true
+  },
+  "policy": {
+    "flakeScoreThreshold": 25,
+    "minRuns": 5,
+    "autoQuarantineScore": 60,
+    "quarantineDays": 30,
+    "retryBudget": 2,
+    "maxFailingRuns": 5
+  },
+  "tests": [
+    {
+      "testKey": "tests/e2e/checkout-flow.spec.ts › completes a purchase end to end",
+      "file": "tests/e2e/checkout-flow.spec.ts",
+      "name": "completes a purchase end to end",
+      "suite": "e2e",
+      "runs": 12,
+      "passed": 6,
+      "failed": 6,
+      "skipped": 0,
+      "flips": 11,
+      "maxFailStreak": 1,
+      "retriedRuns": 6,
+      "maxRetries": 2,
+      "flipRate": 1,
+      "failRate": 0.5,
+      "retryRate": 0.5,
+      "flipRateW": 1,
+      "failRateW": 0.5247350488174023,
+      "retryRateW": 0.5247350488174023,
+      "score": 76,
+      "state": "quarantined",
+      "owner": "@platform",
+      "firstSeen": "2026-01-06T17:00:00Z",
+      "lastSeen": "2026-01-28T17:00:00Z",
+      "occurrences": [
+        {
+          "runId": "ci-2026-01-06-0004",
+          "startedAt": "2026-01-06T17:00:00Z",
+          "suite": "e2e",
+          "status": "passed",
+          "durationMs": 40549,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-08-0008",
+          "startedAt": "2026-01-08T17:00:00Z",
+          "suite": "e2e",
+          "status": "failed",
+          "durationMs": 37474,
+          "retries": 2
+        },
+        {
+          "runId": "ci-2026-01-10-0012",
+          "startedAt": "2026-01-10T17:00:00Z",
+          "suite": "e2e",
+          "status": "passed",
+          "durationMs": 40344,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-12-0016",
+          "startedAt": "2026-01-12T17:00:00Z",
+          "suite": "e2e",
+          "status": "failed",
+          "durationMs": 39729,
+          "retries": 2
+        },
+        {
+          "runId": "ci-2026-01-14-0020",
+          "startedAt": "2026-01-14T17:00:00Z",
+          "suite": "e2e",
+          "status": "passed",
+          "durationMs": 40201,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-16-0024",
+          "startedAt": "2026-01-16T17:00:00Z",
+          "suite": "e2e",
+          "status": "failed",
+          "durationMs": 39586,
+          "retries": 2
+        },
+        {
+          "runId": "ci-2026-01-18-0028",
+          "startedAt": "2026-01-18T17:00:00Z",
+          "suite": "e2e",
+          "status": "passed",
+          "durationMs": 42579,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-20-0032",
+          "startedAt": "2026-01-20T17:00:00Z",
+          "suite": "e2e",
+          "status": "failed",
+          "durationMs": 43194,
+          "retries": 2
+        },
+        {
+          "runId": "ci-2026-01-22-0036",
+          "startedAt": "2026-01-22T17:00:00Z",
+          "suite": "e2e",
+          "status": "passed",
+          "durationMs": 39053,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-24-0040",
+          "startedAt": "2026-01-24T17:00:00Z",
+          "suite": "e2e",
+          "status": "failed",
+          "durationMs": 40385,
+          "retries": 2
+        },
+        {
+          "runId": "ci-2026-01-26-0044",
+          "startedAt": "2026-01-26T17:00:00Z",
+          "suite": "e2e",
+          "status": "passed",
+          "durationMs": 37720,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-28-0048",
+          "startedAt": "2026-01-28T17:00:00Z",
+          "suite": "e2e",
+          "status": "failed",
+          "durationMs": 43583,
+          "retries": 2
+        }
+      ]
+    },
+    {
+      "testKey": "tests/api/payments.spec.ts › refunds within 30 days › applies fee",
+      "file": "tests/api/payments.spec.ts",
+      "name": "refunds within 30 days › applies fee",
+      "suite": "api",
+      "runs": 12,
+      "passed": 6,
+      "failed": 6,
+      "skipped": 0,
+      "flips": 11,
+      "maxFailStreak": 1,
+      "retriedRuns": 0,
+      "maxRetries": 0,
+      "flipRate": 1,
+      "failRate": 0.5,
+      "retryRate": 0,
+      "flipRateW": 1,
+      "failRateW": 0.5247350488174024,
+      "retryRateW": 0,
+      "score": 66,
+      "state": "quarantined",
+      "owner": "@platform",
+      "firstSeen": "2026-01-05T17:00:00Z",
+      "lastSeen": "2026-01-27T17:00:00Z",
+      "occurrences": [
+        {
+          "runId": "ci-2026-01-05-0002",
+          "startedAt": "2026-01-05T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 687,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-07-0006",
+          "startedAt": "2026-01-07T17:00:00Z",
+          "suite": "api",
+          "status": "failed",
+          "durationMs": 602,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-09-0010",
+          "startedAt": "2026-01-09T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 600,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-11-0014",
+          "startedAt": "2026-01-11T17:00:00Z",
+          "suite": "api",
+          "status": "failed",
+          "durationMs": 608,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-13-0018",
+          "startedAt": "2026-01-13T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 620,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-15-0022",
+          "startedAt": "2026-01-15T17:00:00Z",
+          "suite": "api",
+          "status": "failed",
+          "durationMs": 601,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-17-0026",
+          "startedAt": "2026-01-17T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 613,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-19-0030",
+          "startedAt": "2026-01-19T17:00:00Z",
+          "suite": "api",
+          "status": "failed",
+          "durationMs": 629,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-21-0034",
+          "startedAt": "2026-01-21T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 616,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-23-0038",
+          "startedAt": "2026-01-23T17:00:00Z",
+          "suite": "api",
+          "status": "failed",
+          "durationMs": 680,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-25-0042",
+          "startedAt": "2026-01-25T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 617,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-27-0046",
+          "startedAt": "2026-01-27T17:00:00Z",
+          "suite": "api",
+          "status": "failed",
+          "durationMs": 626,
+          "retries": 0
+        }
+      ]
+    },
+    {
+      "testKey": "tests/checkout.spec.ts › pay with card › succeeds",
+      "file": "tests/checkout.spec.ts",
+      "name": "pay with card › succeeds",
+      "suite": "web",
+      "runs": 24,
+      "passed": 12,
+      "failed": 12,
+      "skipped": 0,
+      "flips": 23,
+      "maxFailStreak": 1,
+      "retriedRuns": 0,
+      "maxRetries": 0,
+      "flipRate": 1,
+      "failRate": 0.5,
+      "retryRate": 0,
+      "flipRateW": 1,
+      "failRateW": 0.5123751004133167,
+      "retryRateW": 0,
+      "score": 65,
+      "state": "quarantined",
+      "owner": "@payments",
+      "firstSeen": "2026-01-05T09:00:00Z",
+      "lastSeen": "2026-01-28T09:00:00Z",
+      "occurrences": [
+        {
+          "runId": "ci-2026-01-05-0001",
+          "startedAt": "2026-01-05T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 869,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-06-0003",
+          "startedAt": "2026-01-06T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 870,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-07-0005",
+          "startedAt": "2026-01-07T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 888,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-08-0007",
+          "startedAt": "2026-01-08T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 897,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-09-0009",
+          "startedAt": "2026-01-09T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 766,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-10-0011",
+          "startedAt": "2026-01-10T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 777,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-11-0013",
+          "startedAt": "2026-01-11T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 882,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-12-0015",
+          "startedAt": "2026-01-12T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 886,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-13-0017",
+          "startedAt": "2026-01-13T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 822,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-14-0019",
+          "startedAt": "2026-01-14T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 743,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-15-0021",
+          "startedAt": "2026-01-15T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 820,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-16-0023",
+          "startedAt": "2026-01-16T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 877,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-17-0025",
+          "startedAt": "2026-01-17T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 869,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-18-0027",
+          "startedAt": "2026-01-18T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 806,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-19-0029",
+          "startedAt": "2026-01-19T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 740,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-20-0031",
+          "startedAt": "2026-01-20T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 848,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-21-0033",
+          "startedAt": "2026-01-21T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 895,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-22-0035",
+          "startedAt": "2026-01-22T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 870,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-23-0037",
+          "startedAt": "2026-01-23T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 765,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-24-0039",
+          "startedAt": "2026-01-24T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 777,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-25-0041",
+          "startedAt": "2026-01-25T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 901,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-26-0043",
+          "startedAt": "2026-01-26T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 806,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-27-0045",
+          "startedAt": "2026-01-27T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 804,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-28-0047",
+          "startedAt": "2026-01-28T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 783,
+          "retries": 0
+        }
+      ]
+    },
+    {
+      "testKey": "tests/experiments/chaos.spec.ts › kills a pod gracefully",
+      "file": "tests/experiments/chaos.spec.ts",
+      "name": "kills a pod gracefully",
+      "suite": "web",
+      "runs": 24,
+      "passed": 16,
+      "failed": 8,
+      "skipped": 0,
+      "flips": 15,
+      "maxFailStreak": 1,
+      "retriedRuns": 0,
+      "maxRetries": 0,
+      "flipRate": 0.6521739130434783,
+      "failRate": 0.3333333333333333,
+      "retryRate": 0,
+      "flipRateW": 0.6593601068918968,
+      "failRateW": 0.3499661981486576,
+      "retryRateW": 0,
+      "score": 43,
+      "state": "flaky",
+      "owner": null,
+      "firstSeen": "2026-01-05T09:00:00Z",
+      "lastSeen": "2026-01-28T09:00:00Z",
+      "occurrences": [
+        {
+          "runId": "ci-2026-01-05-0001",
+          "startedAt": "2026-01-05T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 5916,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-06-0003",
+          "startedAt": "2026-01-06T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 5427,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-07-0005",
+          "startedAt": "2026-01-07T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 5619,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-08-0007",
+          "startedAt": "2026-01-08T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 5357,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-09-0009",
+          "startedAt": "2026-01-09T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 5905,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-10-0011",
+          "startedAt": "2026-01-10T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 5724,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-11-0013",
+          "startedAt": "2026-01-11T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 5106,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-12-0015",
+          "startedAt": "2026-01-12T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 4876,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-13-0017",
+          "startedAt": "2026-01-13T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 5370,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-14-0019",
+          "startedAt": "2026-01-14T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 5000,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-15-0021",
+          "startedAt": "2026-01-15T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 5027,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-16-0023",
+          "startedAt": "2026-01-16T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 5311,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-17-0025",
+          "startedAt": "2026-01-17T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 5335,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-18-0027",
+          "startedAt": "2026-01-18T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 5694,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-19-0029",
+          "startedAt": "2026-01-19T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 5600,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-20-0031",
+          "startedAt": "2026-01-20T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 5657,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-21-0033",
+          "startedAt": "2026-01-21T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 4860,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-22-0035",
+          "startedAt": "2026-01-22T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 5835,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-23-0037",
+          "startedAt": "2026-01-23T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 5827,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-24-0039",
+          "startedAt": "2026-01-24T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 5927,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-25-0041",
+          "startedAt": "2026-01-25T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 5759,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-26-0043",
+          "startedAt": "2026-01-26T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 5918,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-27-0045",
+          "startedAt": "2026-01-27T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 5495,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-28-0047",
+          "startedAt": "2026-01-28T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 5816,
+          "retries": 0
+        }
+      ]
+    },
+    {
+      "testKey": "tests/api/webhooks.spec.ts › verifies hmac signature",
+      "file": "tests/api/webhooks.spec.ts",
+      "name": "verifies hmac signature",
+      "suite": "api",
+      "runs": 12,
+      "passed": 6,
+      "failed": 6,
+      "skipped": 0,
+      "flips": 5,
+      "maxFailStreak": 4,
+      "retriedRuns": 0,
+      "maxRetries": 0,
+      "flipRate": 0.45454545454545453,
+      "failRate": 0.5,
+      "retryRate": 0,
+      "flipRateW": 0.4372636049799187,
+      "failRateW": 0.6208590595488492,
+      "retryRateW": 0,
+      "score": 40,
+      "state": "flaky",
+      "owner": "@platform",
+      "firstSeen": "2026-01-05T17:00:00Z",
+      "lastSeen": "2026-01-27T17:00:00Z",
+      "occurrences": [
+        {
+          "runId": "ci-2026-01-05-0002",
+          "startedAt": "2026-01-05T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 398,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-07-0006",
+          "startedAt": "2026-01-07T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 406,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-09-0010",
+          "startedAt": "2026-01-09T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 435,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-11-0014",
+          "startedAt": "2026-01-11T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 404,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-13-0018",
+          "startedAt": "2026-01-13T17:00:00Z",
+          "suite": "api",
+          "status": "failed",
+          "durationMs": 396,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-15-0022",
+          "startedAt": "2026-01-15T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 420,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-17-0026",
+          "startedAt": "2026-01-17T17:00:00Z",
+          "suite": "api",
+          "status": "failed",
+          "durationMs": 444,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-19-0030",
+          "startedAt": "2026-01-19T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 454,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-21-0034",
+          "startedAt": "2026-01-21T17:00:00Z",
+          "suite": "api",
+          "status": "failed",
+          "durationMs": 384,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-23-0038",
+          "startedAt": "2026-01-23T17:00:00Z",
+          "suite": "api",
+          "status": "failed",
+          "durationMs": 429,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-25-0042",
+          "startedAt": "2026-01-25T17:00:00Z",
+          "suite": "api",
+          "status": "failed",
+          "durationMs": 382,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-27-0046",
+          "startedAt": "2026-01-27T17:00:00Z",
+          "suite": "api",
+          "status": "failed",
+          "durationMs": 432,
+          "retries": 0
+        }
+      ]
+    },
+    {
+      "testKey": "tests/checkout.spec.ts › pay with wallet › settles",
+      "file": "tests/checkout.spec.ts",
+      "name": "pay with wallet › settles",
+      "suite": "web",
+      "runs": 15,
+      "passed": 1,
+      "failed": 14,
+      "skipped": 0,
+      "flips": 1,
+      "maxFailStreak": 14,
+      "retriedRuns": 0,
+      "maxRetries": 0,
+      "flipRate": 0.07142857142857142,
+      "failRate": 0.9333333333333333,
+      "retryRate": 0,
+      "flipRateW": 0.05075663865321942,
+      "failRateW": 0.9539209924211391,
+      "retryRateW": 0,
+      "score": 31,
+      "state": "failing",
+      "owner": "@payments",
+      "firstSeen": "2026-01-14T09:00:00Z",
+      "lastSeen": "2026-01-28T09:00:00Z",
+      "occurrences": [
+        {
+          "runId": "ci-2026-01-14-0019",
+          "startedAt": "2026-01-14T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 1225,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-15-0021",
+          "startedAt": "2026-01-15T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 1202,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-16-0023",
+          "startedAt": "2026-01-16T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 1316,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-17-0025",
+          "startedAt": "2026-01-17T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 1128,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-18-0027",
+          "startedAt": "2026-01-18T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 1275,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-19-0029",
+          "startedAt": "2026-01-19T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 1130,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-20-0031",
+          "startedAt": "2026-01-20T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 1361,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-21-0033",
+          "startedAt": "2026-01-21T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 1357,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-22-0035",
+          "startedAt": "2026-01-22T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 1189,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-23-0037",
+          "startedAt": "2026-01-23T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 1326,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-24-0039",
+          "startedAt": "2026-01-24T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 1120,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-25-0041",
+          "startedAt": "2026-01-25T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 1355,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-26-0043",
+          "startedAt": "2026-01-26T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 1153,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-27-0045",
+          "startedAt": "2026-01-27T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 1160,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-28-0047",
+          "startedAt": "2026-01-28T09:00:00Z",
+          "suite": "web",
+          "status": "failed",
+          "durationMs": 1120,
+          "retries": 0
+        }
+      ]
+    },
+    {
+      "testKey": "tests/auth.spec.ts › login with valid credentials",
+      "file": "tests/auth.spec.ts",
+      "name": "login with valid credentials",
+      "suite": "web",
+      "runs": 24,
+      "passed": 24,
+      "failed": 0,
+      "skipped": 0,
+      "flips": 0,
+      "maxFailStreak": 0,
+      "retriedRuns": 16,
+      "maxRetries": 4,
+      "flipRate": 0,
+      "failRate": 0,
+      "retryRate": 0.6666666666666666,
+      "flipRateW": 0,
+      "failRateW": 0,
+      "retryRateW": 0.6390901651340548,
+      "score": 13,
+      "state": "stable",
+      "owner": "@web",
+      "firstSeen": "2026-01-05T09:00:00Z",
+      "lastSeen": "2026-01-28T09:00:00Z",
+      "occurrences": [
+        {
+          "runId": "ci-2026-01-05-0001",
+          "startedAt": "2026-01-05T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 292,
+          "retries": 3
+        },
+        {
+          "runId": "ci-2026-01-06-0003",
+          "startedAt": "2026-01-06T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 326,
+          "retries": 3
+        },
+        {
+          "runId": "ci-2026-01-07-0005",
+          "startedAt": "2026-01-07T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 334,
+          "retries": 4
+        },
+        {
+          "runId": "ci-2026-01-08-0007",
+          "startedAt": "2026-01-08T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 316,
+          "retries": 3
+        },
+        {
+          "runId": "ci-2026-01-09-0009",
+          "startedAt": "2026-01-09T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 289,
+          "retries": 3
+        },
+        {
+          "runId": "ci-2026-01-10-0011",
+          "startedAt": "2026-01-10T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 337,
+          "retries": 3
+        },
+        {
+          "runId": "ci-2026-01-11-0013",
+          "startedAt": "2026-01-11T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 295,
+          "retries": 4
+        },
+        {
+          "runId": "ci-2026-01-12-0015",
+          "startedAt": "2026-01-12T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 292,
+          "retries": 3
+        },
+        {
+          "runId": "ci-2026-01-13-0017",
+          "startedAt": "2026-01-13T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 308,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-14-0019",
+          "startedAt": "2026-01-14T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 292,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-15-0021",
+          "startedAt": "2026-01-15T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 299,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-16-0023",
+          "startedAt": "2026-01-16T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 299,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-17-0025",
+          "startedAt": "2026-01-17T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 280,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-18-0027",
+          "startedAt": "2026-01-18T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 295,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-19-0029",
+          "startedAt": "2026-01-19T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 341,
+          "retries": 3
+        },
+        {
+          "runId": "ci-2026-01-20-0031",
+          "startedAt": "2026-01-20T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 323,
+          "retries": 3
+        },
+        {
+          "runId": "ci-2026-01-21-0033",
+          "startedAt": "2026-01-21T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 334,
+          "retries": 3
+        },
+        {
+          "runId": "ci-2026-01-22-0035",
+          "startedAt": "2026-01-22T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 323,
+          "retries": 3
+        },
+        {
+          "runId": "ci-2026-01-23-0037",
+          "startedAt": "2026-01-23T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 289,
+          "retries": 4
+        },
+        {
+          "runId": "ci-2026-01-24-0039",
+          "startedAt": "2026-01-24T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 337,
+          "retries": 3
+        },
+        {
+          "runId": "ci-2026-01-25-0041",
+          "startedAt": "2026-01-25T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 329,
+          "retries": 3
+        },
+        {
+          "runId": "ci-2026-01-26-0043",
+          "startedAt": "2026-01-26T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 334,
+          "retries": 3
+        },
+        {
+          "runId": "ci-2026-01-27-0045",
+          "startedAt": "2026-01-27T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 332,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-28-0047",
+          "startedAt": "2026-01-28T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 281,
+          "retries": 0
+        }
+      ]
+    },
+    {
+      "testKey": "tests/api/users.spec.ts › lists users with pagination",
+      "file": "tests/api/users.spec.ts",
+      "name": "lists users with pagination",
+      "suite": "api",
+      "runs": 12,
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0,
+      "flips": 0,
+      "maxFailStreak": 0,
+      "retriedRuns": 0,
+      "maxRetries": 0,
+      "flipRate": 0,
+      "failRate": 0,
+      "retryRate": 0,
+      "flipRateW": 0,
+      "failRateW": 0,
+      "retryRateW": 0,
+      "score": 0,
+      "state": "quarantined",
+      "owner": "@platform",
+      "firstSeen": "2026-01-05T17:00:00Z",
+      "lastSeen": "2026-01-27T17:00:00Z",
+      "occurrences": [
+        {
+          "runId": "ci-2026-01-05-0002",
+          "startedAt": "2026-01-05T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 170,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-07-0006",
+          "startedAt": "2026-01-07T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 165,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-09-0010",
+          "startedAt": "2026-01-09T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 189,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-11-0014",
+          "startedAt": "2026-01-11T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 174,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-13-0018",
+          "startedAt": "2026-01-13T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 187,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-15-0022",
+          "startedAt": "2026-01-15T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 183,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-17-0026",
+          "startedAt": "2026-01-17T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 177,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-19-0030",
+          "startedAt": "2026-01-19T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 189,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-21-0034",
+          "startedAt": "2026-01-21T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 185,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-23-0038",
+          "startedAt": "2026-01-23T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 188,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-25-0042",
+          "startedAt": "2026-01-25T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 193,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-27-0046",
+          "startedAt": "2026-01-27T17:00:00Z",
+          "suite": "api",
+          "status": "passed",
+          "durationMs": 184,
+          "retries": 0
+        }
+      ]
+    },
+    {
+      "testKey": "tests/auth.spec.ts › registers a new user",
+      "file": "tests/auth.spec.ts",
+      "name": "registers a new user",
+      "suite": "web",
+      "runs": 24,
+      "passed": 24,
+      "failed": 0,
+      "skipped": 0,
+      "flips": 0,
+      "maxFailStreak": 0,
+      "retriedRuns": 0,
+      "maxRetries": 0,
+      "flipRate": 0,
+      "failRate": 0,
+      "retryRate": 0,
+      "flipRateW": 0,
+      "failRateW": 0,
+      "retryRateW": 0,
+      "score": 0,
+      "state": "stable",
+      "owner": "@web",
+      "firstSeen": "2026-01-05T09:00:00Z",
+      "lastSeen": "2026-01-28T09:00:00Z",
+      "occurrences": [
+        {
+          "runId": "ci-2026-01-05-0001",
+          "startedAt": "2026-01-05T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 260,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-06-0003",
+          "startedAt": "2026-01-06T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 259,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-07-0005",
+          "startedAt": "2026-01-07T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 254,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-08-0007",
+          "startedAt": "2026-01-08T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 243,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-09-0009",
+          "startedAt": "2026-01-09T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 240,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-10-0011",
+          "startedAt": "2026-01-10T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 253,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-11-0013",
+          "startedAt": "2026-01-11T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 267,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-12-0015",
+          "startedAt": "2026-01-12T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 271,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-13-0017",
+          "startedAt": "2026-01-13T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 239,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-14-0019",
+          "startedAt": "2026-01-14T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 266,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-15-0021",
+          "startedAt": "2026-01-15T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 269,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-16-0023",
+          "startedAt": "2026-01-16T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 259,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-17-0025",
+          "startedAt": "2026-01-17T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 273,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-18-0027",
+          "startedAt": "2026-01-18T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 280,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-19-0029",
+          "startedAt": "2026-01-19T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 267,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-20-0031",
+          "startedAt": "2026-01-20T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 262,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-21-0033",
+          "startedAt": "2026-01-21T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 283,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-22-0035",
+          "startedAt": "2026-01-22T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 252,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-23-0037",
+          "startedAt": "2026-01-23T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 275,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-24-0039",
+          "startedAt": "2026-01-24T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 278,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-25-0041",
+          "startedAt": "2026-01-25T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 271,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-26-0043",
+          "startedAt": "2026-01-26T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 243,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-27-0045",
+          "startedAt": "2026-01-27T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 281,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-28-0047",
+          "startedAt": "2026-01-28T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 268,
+          "retries": 0
+        }
+      ]
+    },
+    {
+      "testKey": "tests/e2e/login-flow.spec.ts › session persists across reload",
+      "file": "tests/e2e/login-flow.spec.ts",
+      "name": "session persists across reload",
+      "suite": "e2e",
+      "runs": 11,
+      "passed": 11,
+      "failed": 0,
+      "skipped": 1,
+      "flips": 0,
+      "maxFailStreak": 0,
+      "retriedRuns": 0,
+      "maxRetries": 0,
+      "flipRate": 0,
+      "failRate": 0,
+      "retryRate": 0,
+      "flipRateW": 0,
+      "failRateW": 0,
+      "retryRateW": 0,
+      "score": 0,
+      "state": "stable",
+      "owner": "@platform",
+      "firstSeen": "2026-01-06T17:00:00Z",
+      "lastSeen": "2026-01-28T17:00:00Z",
+      "occurrences": [
+        {
+          "runId": "ci-2026-01-06-0004",
+          "startedAt": "2026-01-06T17:00:00Z",
+          "suite": "e2e",
+          "status": "passed",
+          "durationMs": 22979,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-08-0008",
+          "startedAt": "2026-01-08T17:00:00Z",
+          "suite": "e2e",
+          "status": "passed",
+          "durationMs": 23397,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-10-0012",
+          "startedAt": "2026-01-10T17:00:00Z",
+          "suite": "e2e",
+          "status": "passed",
+          "durationMs": 22605,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-12-0016",
+          "startedAt": "2026-01-12T17:00:00Z",
+          "suite": "e2e",
+          "status": "passed",
+          "durationMs": 22495,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-14-0020",
+          "startedAt": "2026-01-14T17:00:00Z",
+          "suite": "e2e",
+          "status": "passed",
+          "durationMs": 23958,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-16-0024",
+          "startedAt": "2026-01-16T17:00:00Z",
+          "suite": "e2e",
+          "status": "skipped",
+          "durationMs": 21824,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-18-0028",
+          "startedAt": "2026-01-18T17:00:00Z",
+          "suite": "e2e",
+          "status": "passed",
+          "durationMs": 21714,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-20-0032",
+          "startedAt": "2026-01-20T17:00:00Z",
+          "suite": "e2e",
+          "status": "passed",
+          "durationMs": 22264,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-22-0036",
+          "startedAt": "2026-01-22T17:00:00Z",
+          "suite": "e2e",
+          "status": "passed",
+          "durationMs": 22374,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-24-0040",
+          "startedAt": "2026-01-24T17:00:00Z",
+          "suite": "e2e",
+          "status": "passed",
+          "durationMs": 23727,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-26-0044",
+          "startedAt": "2026-01-26T17:00:00Z",
+          "suite": "e2e",
+          "status": "passed",
+          "durationMs": 21021,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-28-0048",
+          "startedAt": "2026-01-28T17:00:00Z",
+          "suite": "e2e",
+          "status": "passed",
+          "durationMs": 21483,
+          "retries": 0
+        }
+      ]
+    },
+    {
+      "testKey": "tests/search.spec.ts › empty query shows suggestions",
+      "file": "tests/search.spec.ts",
+      "name": "empty query shows suggestions",
+      "suite": "web",
+      "runs": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "flips": 0,
+      "maxFailStreak": 0,
+      "retriedRuns": 0,
+      "maxRetries": 0,
+      "flipRate": 0,
+      "failRate": 0,
+      "retryRate": 0,
+      "flipRateW": 0,
+      "failRateW": 0,
+      "retryRateW": 0,
+      "score": 0,
+      "state": "stable",
+      "owner": "@web",
+      "firstSeen": "2026-01-27T09:00:00Z",
+      "lastSeen": "2026-01-28T09:00:00Z",
+      "occurrences": [
+        {
+          "runId": "ci-2026-01-27-0045",
+          "startedAt": "2026-01-27T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 102,
+          "retries": 0
+        },
+        {
+          "runId": "ci-2026-01-28-0047",
+          "startedAt": "2026-01-28T09:00:00Z",
+          "suite": "web",
+          "status": "passed",
+          "durationMs": 97,
+          "retries": 0
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "F002:tests/checkout.spec.ts › pay with wallet › settles",
+      "code": "F002",
+      "severity": "critical",
+      "title": "Chronic failure — broken, not flaky",
+      "detail": "fails 0.95 of its runs (weighted) with a longest failure streak of 14 — this is a broken test, not a flaky one",
+      "test": "tests/checkout.spec.ts › pay with wallet › settles",
+      "owner": "@payments",
+      "evidence": "weighted failRate=0.95 (raw 0.93) · failed=14/15 · longest streak=14 (budget 5)",
+      "fix": "Fix or delete it. Do not retry-mask it: retries cannot heal a test that fails every run.",
+      "docsAnchor": "#rules-catalog"
+    },
+    {
+      "id": "F001:tests/api/payments.spec.ts › refunds within 30 days › applies fee",
+      "code": "F001",
+      "severity": "high",
+      "title": "Chronic alternator",
+      "detail": "flips pass↔fail on 1.00 of run-to-run transitions (11 flips over 11) — this test alternates instead of passing",
+      "test": "tests/api/payments.spec.ts › refunds within 30 days › applies fee",
+      "owner": "@platform",
+      "evidence": "flipRate=1.00 · flips=11 · runs=12 · window 2026-01-05T17:00:00Z → 2026-01-27T17:00:00Z",
+      "fix": "Hunt order-dependence first: run it alone, then with the suite. Look for shared mutable fixtures, unawaited promises and fake-timer drift. Quarantine until fixed.",
+      "docsAnchor": "#rules-catalog"
+    },
+    {
+      "id": "F001:tests/checkout.spec.ts › pay with card › succeeds",
+      "code": "F001",
+      "severity": "high",
+      "title": "Chronic alternator",
+      "detail": "flips pass↔fail on 1.00 of run-to-run transitions (23 flips over 23) — this test alternates instead of passing",
+      "test": "tests/checkout.spec.ts › pay with card › succeeds",
+      "owner": "@payments",
+      "evidence": "flipRate=1.00 · flips=23 · runs=24 · window 2026-01-05T09:00:00Z → 2026-01-28T09:00:00Z",
+      "fix": "Hunt order-dependence first: run it alone, then with the suite. Look for shared mutable fixtures, unawaited promises and fake-timer drift. Quarantine until fixed.",
+      "docsAnchor": "#rules-catalog"
+    },
+    {
+      "id": "F001:tests/e2e/checkout-flow.spec.ts › completes a purchase end to end",
+      "code": "F001",
+      "severity": "high",
+      "title": "Chronic alternator",
+      "detail": "flips pass↔fail on 1.00 of run-to-run transitions (11 flips over 11) — this test alternates instead of passing",
+      "test": "tests/e2e/checkout-flow.spec.ts › completes a purchase end to end",
+      "owner": "@platform",
+      "evidence": "flipRate=1.00 · flips=11 · runs=12 · window 2026-01-06T17:00:00Z → 2026-01-28T17:00:00Z",
+      "fix": "Hunt order-dependence first: run it alone, then with the suite. Look for shared mutable fixtures, unawaited promises and fake-timer drift. Quarantine until fixed.",
+      "docsAnchor": "#rules-catalog"
+    },
+    {
+      "id": "F001:tests/experiments/chaos.spec.ts › kills a pod gracefully",
+      "code": "F001",
+      "severity": "high",
+      "title": "Chronic alternator",
+      "detail": "flips pass↔fail on 0.65 of run-to-run transitions (15 flips over 23) — this test alternates instead of passing",
+      "test": "tests/experiments/chaos.spec.ts › kills a pod gracefully",
+      "owner": null,
+      "evidence": "flipRate=0.65 · flips=15 · runs=24 · window 2026-01-05T09:00:00Z → 2026-01-28T09:00:00Z",
+      "fix": "Hunt order-dependence first: run it alone, then with the suite. Look for shared mutable fixtures, unawaited promises and fake-timer drift. Quarantine until fixed.",
+      "docsAnchor": "#rules-catalog"
+    },
+    {
+      "id": "F003:tests/experiments/chaos.spec.ts › kills a pod gracefully:2026-01-03T10:00:00.000Z",
+      "code": "F003",
+      "severity": "high",
+      "title": "Expired quarantine",
+      "detail": "quarantine budget expired — quarantined tests can't hide forever; re-triage now",
+      "test": "tests/experiments/chaos.spec.ts › kills a pod gracefully",
+      "owner": null,
+      "evidence": "quarantined 2026-01-02T10:00:00.000Z → expired 2026-01-03T10:00:00.000Z (rule: manual) · CI gate fails while it stays expired",
+      "fix": "Re-triage: fix the test and re-quarantine with a fresh expiry, or lift the quarantine if the flake is resolved.",
+      "docsAnchor": "#rules-catalog"
+    },
+    {
+      "id": "F004:tests/auth.spec.ts › login with valid credentials",
+      "code": "F004",
+      "severity": "medium",
+      "title": "Retry budget blown",
+      "detail": "retries on 0.67 of runs (max 4, budget 2) — retries are hiding the real failure",
+      "test": "tests/auth.spec.ts › login with valid credentials",
+      "owner": "@web",
+      "evidence": "retryRate=0.67 · retriedRuns=16/24 · maxRetries=4 > budget 2 (or retryRate ≥ 0.4)",
+      "fix": "Cap retries at the policy budget and investigate the failing attempt — the first failure is the signal, the retry is the noise.",
+      "docsAnchor": "#rules-catalog"
+    },
+    {
+      "id": "F004:tests/e2e/checkout-flow.spec.ts › completes a purchase end to end",
+      "code": "F004",
+      "severity": "medium",
+      "title": "Retry budget blown",
+      "detail": "retries on 0.50 of runs (max 2, budget 2) — retries are hiding the real failure",
+      "test": "tests/e2e/checkout-flow.spec.ts › completes a purchase end to end",
+      "owner": "@platform",
+      "evidence": "retryRate=0.50 · retriedRuns=6/12 · maxRetries=2 > budget 2 (or retryRate ≥ 0.4)",
+      "fix": "Cap retries at the policy budget and investigate the failing attempt — the first failure is the signal, the retry is the noise.",
+      "docsAnchor": "#rules-catalog"
+    },
+    {
+      "id": "F005:tests/experiments/chaos.spec.ts › kills a pod gracefully",
+      "code": "F005",
+      "severity": "low",
+      "title": "Flake debt with no owner",
+      "detail": "file \"tests/experiments/chaos.spec.ts\" matches no CODEOWNERS pattern — when this test flakes, nobody is routed the debt",
+      "test": "tests/experiments/chaos.spec.ts › kills a pod gracefully",
+      "owner": null,
+      "evidence": "no CODEOWNERS pattern matched \"tests/experiments/chaos.spec.ts\"",
+      "fix": "Add a CODEOWNERS line for it (e.g. \"tests/experiments/chaos.spec.ts @your-team\") so flake debt has a destination.",
+      "docsAnchor": "#rules-catalog"
+    },
+    {
+      "id": "F006:tests/search.spec.ts › empty query shows suggestions",
+      "code": "F006",
+      "severity": "info",
+      "title": "Low-confidence verdict",
+      "detail": "only 2 counted run(s) — below policy.minRuns (5); its score is not yet trustworthy",
+      "test": "tests/search.spec.ts › empty query shows suggestions",
+      "owner": "@web",
+      "evidence": "runs=2 < minRuns=5",
+      "fix": "Keep collecting runs before acting on the score — one green run proves very little.",
+      "docsAnchor": "#rules-catalog"
+    }
+  ],
+  "stats": {
+    "runsIngested": 48,
+    "testsTracked": 11,
+    "flaky": 2,
+    "failing": 1,
+    "quarantined": 4,
+    "stable": 4,
+    "worstScore": 76,
+    "bySeverity": {
+      "critical": 1,
+      "high": 5,
+      "medium": 2,
+      "low": 1,
+      "info": 1
+    },
+    "byCode": {
+      "F002": 1,
+      "F001": 4,
+      "F003": 1,
+      "F004": 2,
+      "F005": 1,
+      "F006": 1
+    }
+  },
+  "owners": [
+    {
+      "owner": "(unmapped)",
+      "tests": 1,
+      "flaky": 1,
+      "failing": 0,
+      "quarantined": 0,
+      "worstScore": 43,
+      "worstTest": "tests/experiments/chaos.spec.ts › kills a pod gracefully"
+    },
+    {
+      "owner": "@payments",
+      "tests": 2,
+      "flaky": 0,
+      "failing": 1,
+      "quarantined": 1,
+      "worstScore": 65,
+      "worstTest": "tests/checkout.spec.ts › pay with card › succeeds"
+    },
+    {
+      "owner": "@platform",
+      "tests": 5,
+      "flaky": 1,
+      "failing": 0,
+      "quarantined": 3,
+      "worstScore": 76,
+      "worstTest": "tests/e2e/checkout-flow.spec.ts › completes a purchase end to end"
+    },
+    {
+      "owner": "@web",
+      "tests": 3,
+      "flaky": 0,
+      "failing": 0,
+      "quarantined": 0,
+      "worstScore": 13,
+      "worstTest": "tests/auth.spec.ts › login with valid credentials"
+    }
+  ],
+  "heatmap": {
+    "suites": [
+      "api",
+      "e2e",
+      "web"
+    ],
+    "weeks": [
+      "2026-W02",
+      "2026-W03",
+      "2026-W04",
+      "2026-W05"
+    ],
+    "grid": [
+      [
+        3,
+        3,
+        3,
+        3
+      ],
+      [
+        1,
+        1,
+        1,
+        1
+      ],
+      [
+        2,
+        3,
+        3,
+        3
+      ]
+    ],
+    "max": 3,
+    "note": "cell = distinct tests with state flaky / failing / quarantined that ran in this suite during this ISO week"
+  }
+}

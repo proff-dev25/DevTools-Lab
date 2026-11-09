@@ -1,0 +1,14 @@
+{
+  "name": "slugify-titles",
+  "description": "derive a URL-safe slug from every row title",
+  "source": "fixtures/demo-dataset/users.jsonl",
+  "output": "data/out/slugify-titles/users.jsonl",
+  "batchKey": "id",
+  "batchSize": 250,
+  "throttleRowsPerSec": 2000,
+  "transform": "slugify-title",
+  "invariants": [
+    { "id": "INV-SLUG-FORMAT", "check": "every row's slug matches /^[a-z0-9]+(-[a-z0-9]+)*$/ on output" },
+    { "id": "INV-COUNT", "check": "output row count equals source row count" }
+  ]
+}

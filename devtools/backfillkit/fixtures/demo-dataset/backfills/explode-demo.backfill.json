@@ -1,0 +1,13 @@
+{
+  "name": "explode-demo",
+  "description": "THE PLANTED FAULT — explode-bad throws on every row whose id % 997 === 0 (ids 997/1994/2991/3988); used to demo error handling, --keep-going and resume --retry-failed",
+  "source": "fixtures/demo-dataset/users.jsonl",
+  "output": "data/out/explode-demo/users.jsonl",
+  "batchKey": "id",
+  "batchSize": 100,
+  "throttleRowsPerSec": 4000,
+  "transform": "explode-bad",
+  "invariants": [
+    { "id": "INV-COUNT", "check": "output row count equals source row count" }
+  ]
+}

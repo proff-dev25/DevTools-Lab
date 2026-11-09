@@ -17,18 +17,29 @@ LICENSE, CI workflow, docs, CLI, and workspace UI.
 | **PageProof** | `3102` | Pagination correctness prover — catches skipped/duplicated rows under concurrent mutation | `pageproof/docs/DOCS.md` |
 | **QueueLens** | `3103` | Static + runtime auditor for BullMQ/RabbitMQ topologies — orphans, black holes, poison jobs | `queuelens/docs/DOCS.md` |
 | **RaceBench** | `3104` | Automated concurrency property tests — fire 50 parallel requests, check your invariants | `racebench/docs/DOCS.md` |
+| **CronAtlas** | `3105` | Repo-wide schedule census & auditor — invalid crons, duplicates, hot loops, DST risks | `cronatlas/docs/DOCS.md` |
+| **FlagScope** | `3106` | Feature-flag debt auditor — ghost & stale flags, missing owners, nested-flag explosions | `flagscope/docs/DOCS.md` |
+| **ErrorAtlas** | `3107` | Versioned error-code registry — unregistered codes, dead entries, drift gated in CI | `erroratlas/docs/DOCS.md` |
+| **TimeCop** | `3108` | Time & timezone correctness auditor — DST off-by-ones, locale drift, unsafe date parsing | `timecop/docs/DOCS.md` |
+| **FlakeGuard** | `3109` | Flaky-test quarantine & scoring — statistical scores, auto-quarantine, CODEOWNERS routing | `flakeguard/docs/DOCS.md` |
+| **BackfillKit** | `3110` | Resumable, chunked data backfills — dry-run diffs, checkpoints, throttle, live progress | `backfillkit/docs/DOCS.md` |
+| **SocketProof** | `3111` | Record, replay & chaos-test WebSocket contracts — schema inference, dupes, reconnect storms | `socketproof/docs/DOCS.md` |
+| **MigrationRehearsal** | `3114` | Rehearse DB migrations on prod-shape stats — lock windows, dangerous ops, downtime gate | `migrationrehearsal/docs/DOCS.md` |
+
+> Ports `3112`/`3113` are reserved for the PageProof / RaceBench fixture servers.
 
 ## Run everything (sandbox convenience)
 
 ```bash
-bash start-all.sh    # installs deps if missing + starts all 4 servers (logs in /tmp/<tool>.log)
-bash stop-all.sh     # stops all 4
+bash start-all.sh    # installs deps if missing + starts all 12 servers (logs in /tmp/<tool>.log)
+bash stop-all.sh     # stops all 12
 ```
 
 ## Run one project (the OSS way)
 
 ```bash
-cd envledger         # or pageproof / queuelens / racebench
+cd envledger         # or any of: pageproof / queuelens / racebench / cronatlas / flagscope /
+                     # erroratlas / timecop / flakeguard / backfillkit / socketproof / migrationrehearsal
 bun install
 bun run demo         # CLI demo against the planted-bug fixture
 bun run dev          # workspace UI + HTTP API (default port shown in the table)

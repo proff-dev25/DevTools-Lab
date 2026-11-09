@@ -1,0 +1,8 @@
+{
+  "flakeScoreThreshold": 25,
+  "minRuns": 5,
+  "autoQuarantineScore": 60,
+  "quarantineDays": 30,
+  "retryBudget": 2,
+  "maxFailingRuns": 5
+}

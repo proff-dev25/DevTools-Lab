@@ -1,0 +1,725 @@
+     1→'use client'
+     2→
+     3→import { useEffect, useState } from 'react'
+     4→import type { LucideIcon } from 'lucide-react'
+     5→import {
+     6→  ArrowUpRight,
+     7→  BookMarked,
+     8→  Clapperboard,
+     9→  Clock,
+    10→  DatabaseBackup,
+    11→  Dices,
+    12→  FlaskConical,
+    13→  Hourglass,
+    14→  KeyRound,
+    15→  ListChecks,
+    16→  Network,
+    17→  PlugZap,
+    18→  ShieldCheck,
+    19→  Terminal,
+    20→  ToggleLeft,
+    21→  Zap,
+    22→} from 'lucide-react'
+    23→import { Badge } from '@/components/ui/badge'
+    24→import { Button } from '@/components/ui/button'
+    25→import {
+    26→  Card,
+    27→  CardAction,
+    28→  CardContent,
+    29→  CardDescription,
+    30→  CardFooter,
+    31→  CardHeader,
+    32→  CardTitle,
+    33→} from '@/components/ui/card'
+    34→import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+    35→import { cn } from '@/lib/utils'
+    36→
+    37→/* ------------------------------------------------------------------ */
+    38→/* Types & config                                                      */
+    39→/* ------------------------------------------------------------------ */
+    40→
+    41→type ToolId =
+    42→  | 'envledger'
+    43→  | 'pageproof'
+    44→  | 'queuelens'
+    45→  | 'racebench'
+    46→  | 'cronatlas'
+    47→  | 'flagscope'
+    48→  | 'erroratlas'
+    49→  | 'timecop'
+    50→  | 'flakeguard'
+    51→  | 'backfillkit'
+    52→  | 'socketproof'
+    53→  | 'migrationrehearsal'
+    54→type ToolStatus = 'checking' | 'live' | 'offline'
+    55→
+    56→interface Accent {
+    57→  /** card top border (accent stripe) */
+    58→  cardTop: string
+    59→  /** card hover border color */
+    60→  cardHover: string
+    61→  /** ring applied to the selected card */
+    62→  cardSelected: string
+    63→  /** icon tile */
+    64→  iconBox: string
+    65→  /** accent text */
+    66→  text: string
+    67→  /** feature chip */
+    68→  chip: string
+    69→  /** "Live" badge */
+    70→  liveBadge: string
+    71→  /** small accent dot (tabs) */
+    72→  dot: string
+    73→}
+    74→
+    75→interface Tool {
+    76→  id: ToolId
+    77→  name: string
+    78→  port: number
+    79→  folder: string
+    80→  tagline: string
+    81→  features: readonly string[]
+    82→  icon: LucideIcon
+    83→  accent: Accent
+    84→}
+    85→
+    86→const TOOLS: readonly Tool[] = [
+    87→  {
+    88→    id: 'envledger',
+    89→    name: 'EnvLedger',
+    90→    port: 3101,
+    91→    folder: 'envledger',
+    92→    tagline:
+    93→      'Env-var contract auditor: code usage ⇄ .env ⇄ compose ⇄ CI drift matrix + Zod codegen',
+    94→    features: ['Drift matrix', 'Secret hygiene', 'Zod codegen', 'CI gate'],
+    95→    icon: KeyRound,
+    96→    accent: {
+    97→      cardTop: 'border-t-2 border-t-emerald-400',
+    98→      cardHover: 'hover:border-emerald-500/40',
+    99→      cardSelected: 'ring-1 ring-emerald-500/40',
+   100→      iconBox: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+   101→      text: 'text-emerald-300',
+   102→      chip: 'border-emerald-500/30 text-emerald-200/90',
+   103→      liveBadge: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
+   104→      dot: 'bg-emerald-400',
+   105→    },
+   106→  },
+   107→  {
+   108→    id: 'pageproof',
+   109→    name: 'PageProof',
+   110→    port: 3102,
+   111→    folder: 'pageproof',
+   112→    tagline:
+   113→      'Pagination correctness prover: catches skipped & duplicated rows under concurrent mutation',
+   114→    features: ['Completeness walks', 'Stability under mutation', 'Boundary probes', 'Cursor soundness'],
+   115→    icon: ListChecks,
+   116→    accent: {
+   117→      cardTop: 'border-t-2 border-t-violet-400',
+   118→      cardHover: 'hover:border-violet-500/40',
+   119→      cardSelected: 'ring-1 ring-violet-500/40',
+   120→      iconBox: 'border-violet-500/30 bg-violet-500/10 text-violet-300',
+   121→      text: 'text-violet-300',
+   122→      chip: 'border-violet-500/30 text-violet-200/90',
+   123→      liveBadge: 'border-violet-500/40 bg-violet-500/10 text-violet-300',
+   124→      dot: 'bg-violet-400',
+   125→    },
+   126→  },
+   127→  {
+   128→    id: 'queuelens',
+   129→    name: 'QueueLens',
+   130→    port: 3103,
+   131→    folder: 'queuelens',
+   132→    tagline:
+   133→      'Static + runtime auditor for BullMQ/RabbitMQ topologies: black holes, orphans, poison jobs',
+   134→    features: ['Topology graph', '7 audit rules', 'Mermaid export', 'Live Redis probe'],
+   135→    icon: Network,
+   136→    accent: {
+   137→      cardTop: 'border-t-2 border-t-amber-400',
+   138→      cardHover: 'hover:border-amber-500/40',
+   139→      cardSelected: 'ring-1 ring-amber-500/40',
+   140→      iconBox: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+   141→      text: 'text-amber-300',
+   142→      chip: 'border-amber-500/30 text-amber-200/90',
+   143→      liveBadge: 'border-amber-500/40 bg-amber-500/10 text-amber-300',
+   144→      dot: 'bg-amber-400',
+   145→    },
+   146→  },
+   147→  {
+   148→    id: 'racebench',
+   149→    name: 'RaceBench',
+   150→    port: 3104,
+   151→    folder: 'racebench',
+   152→    tagline:
+   153→      'Automated concurrency property tests: fire 50 parallel requests, check your invariants',
+   154→    features: ['Parallel firing', 'State invariants', 'Request timeline', 'Diagnosis reports'],
+   155→    icon: Zap,
+   156→    accent: {
+   157→      cardTop: 'border-t-2 border-t-rose-400',
+   158→      cardHover: 'hover:border-rose-500/40',
+   159→      cardSelected: 'ring-1 ring-rose-500/40',
+   160→      iconBox: 'border-rose-500/30 bg-rose-500/10 text-rose-300',
+   161→      text: 'text-rose-300',
+   162→      chip: 'border-rose-500/30 text-rose-200/90',
+   163→      liveBadge: 'border-rose-500/40 bg-rose-500/10 text-rose-300',
+   164→      dot: 'bg-rose-400',
+   165→    },
+   166→  },
+   167→  {
+   168→    id: 'cronatlas',
+   169→    name: 'CronAtlas',
+   170→    port: 3105,
+   171→    folder: 'cronatlas',
+   172→    tagline:
+   173→      'Repo-wide schedule census & auditor: every cron validated, humanized, next runs computed',
+   174→    features: ['Schedule census', 'Cron validation', 'DST risk radar', 'CI gate'],
+   175→    icon: Clock,
+   176→    accent: {
+   177→      cardTop: 'border-t-2 border-t-cyan-400',
+   178→      cardHover: 'hover:border-cyan-500/40',
+   179→      cardSelected: 'ring-1 ring-cyan-500/40',
+   180→      iconBox: 'border-cyan-500/30 bg-cyan-500/10 text-cyan-300',
+   181→      text: 'text-cyan-300',
+   182→      chip: 'border-cyan-500/30 text-cyan-200/90',
+   183→      liveBadge: 'border-cyan-500/40 bg-cyan-500/10 text-cyan-300',
+   184→      dot: 'bg-cyan-400',
+   185→    },
+   186→  },
+   187→  {
+   188→    id: 'flagscope',
+   189→    name: 'FlagScope',
+   190→    port: 3106,
+   191→    folder: 'flagscope',
+   192→    tagline:
+   193→      'Feature-flag debt auditor: ghost & stale flags, missing owners, nested-flag explosions',
+   194→    features: ['Lifecycle matrix', '6 audit rules', 'Typed flags codegen', 'CI gate'],
+   195→    icon: ToggleLeft,
+   196→    accent: {
+   197→      cardTop: 'border-t-2 border-t-fuchsia-400',
+   198→      cardHover: 'hover:border-fuchsia-500/40',
+   199→      cardSelected: 'ring-1 ring-fuchsia-500/40',
+   200→      iconBox: 'border-fuchsia-500/30 bg-fuchsia-500/10 text-fuchsia-300',
+   201→      text: 'text-fuchsia-300',
+   202→      chip: 'border-fuchsia-500/30 text-fuchsia-200/90',
+   203→      liveBadge: 'border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-300',
+   204→      dot: 'bg-fuchsia-400',
+   205→    },
+   206→  },
+   207→  {
+   208→    id: 'erroratlas',
+   209→    name: 'ErrorAtlas',
+   210→    port: 3107,
+   211→    folder: 'erroratlas',
+   212→    tagline:
+   213→      'Versioned error-code registry: unregistered codes, dead entries, message drift — gated in CI',
+   214→    features: ['Registry table', '6 audit rules', 'Error class codegen', 'CI gate'],
+   215→    icon: BookMarked,
+   216→    accent: {
+   217→      cardTop: 'border-t-2 border-t-lime-400',
+   218→      cardHover: 'hover:border-lime-500/40',
+   219→      cardSelected: 'ring-1 ring-lime-500/40',
+   220→      iconBox: 'border-lime-500/30 bg-lime-500/10 text-lime-300',
+   221→      text: 'text-lime-300',
+   222→      chip: 'border-lime-500/30 text-lime-200/90',
+   223→      liveBadge: 'border-lime-500/40 bg-lime-500/10 text-lime-300',
+   224→      dot: 'bg-lime-400',
+   225→    },
+   226→  },
+   227→  {
+   228→    id: 'timecop',
+   229→    name: 'TimeCop',
+   230→    port: 3108,
+   231→    folder: 'timecop',
+   232→    tagline:
+   233→      'Time & timezone correctness auditor: DST off-by-ones, locale drift, ambiguous date parsing',
+   234→    features: ['8 time rules', 'Safe-time codegen', 'API census', 'CI gate'],
+   235→    icon: Hourglass,
+   236→    accent: {
+   237→      cardTop: 'border-t-2 border-t-teal-400',
+   238→      cardHover: 'hover:border-teal-500/40',
+   239→      cardSelected: 'ring-1 ring-teal-500/40',
+   240→      iconBox: 'border-teal-500/30 bg-teal-500/10 text-teal-300',
+   241→      text: 'text-teal-300',
+   242→      chip: 'border-teal-500/30 text-teal-200/90',
+   243→      liveBadge: 'border-teal-500/40 bg-teal-500/10 text-teal-300',
+   244→      dot: 'bg-teal-400',
+   245→    },
+   246→  },
+   247→  {
+   248→    id: 'flakeguard',
+   249→    name: 'FlakeGuard',
+   250→    port: 3109,
+   251→    folder: 'flakeguard',
+   252→    tagline:
+   253→      'Flaky-test quarantine & scoring: statistical flake scores, auto-quarantine, owner routing',
+   254→    features: ['Flake scoring', 'Quarantine board', 'Owner routing', 'CI gate'],
+   255→    icon: Dices,
+   256→    accent: {
+   257→      cardTop: 'border-t-2 border-t-orange-400',
+   258→      cardHover: 'hover:border-orange-500/40',
+   259→      cardSelected: 'ring-1 ring-orange-500/40',
+   260→      iconBox: 'border-orange-500/30 bg-orange-500/10 text-orange-300',
+   261→      text: 'text-orange-300',
+   262→      chip: 'border-orange-500/30 text-orange-200/90',
+   263→      liveBadge: 'border-orange-500/40 bg-orange-500/10 text-orange-300',
+   264→      dot: 'bg-orange-400',
+   265→    },
+   266→  },
+   267→  {
+   268→    id: 'backfillkit',
+   269→    name: 'BackfillKit',
+   270→    port: 3110,
+   271→    folder: 'backfillkit',
+   272→    tagline:
+   273→      'Resumable, chunked data backfills: dry-run diffs, checkpoints, throttle & live progress',
+   274→    features: ['Dry-run diffs', 'Checkpointed resume', 'Throttle & ETA', 'Post-run verify'],
+   275→    icon: DatabaseBackup,
+   276→    accent: {
+   277→      cardTop: 'border-t-2 border-t-green-400',
+   278→      cardHover: 'hover:border-green-500/40',
+   279→      cardSelected: 'ring-1 ring-green-500/40',
+   280→      iconBox: 'border-green-500/30 bg-green-500/10 text-green-300',
+   281→      text: 'text-green-300',
+   282→      chip: 'border-green-500/30 text-green-200/90',
+   283→      liveBadge: 'border-green-500/40 bg-green-500/10 text-green-300',
+   284→      dot: 'bg-green-400',
+   285→    },
+   286→  },
+   287→  {
+   288→    id: 'socketproof',
+   289→    name: 'SocketProof',
+   290→    port: 3111,
+   291→    folder: 'socketproof',
+   292→    tagline:
+   293→      'Record, replay & chaos-test WebSocket contracts: schema inference, dupes, reconnect storms',
+   294→    features: ['Trace recording', 'Schema inference', 'Chaos replay', 'Scenario tests'],
+   295→    icon: PlugZap,
+   296→    accent: {
+   297→      cardTop: 'border-t-2 border-t-pink-400',
+   298→      cardHover: 'hover:border-pink-500/40',
+   299→      cardSelected: 'ring-1 ring-pink-500/40',
+   300→      iconBox: 'border-pink-500/30 bg-pink-500/10 text-pink-300',
+   301→      text: 'text-pink-300',
+   302→      chip: 'border-pink-500/30 text-pink-200/90',
+   303→      liveBadge: 'border-pink-500/40 bg-pink-500/10 text-pink-300',
+   304→      dot: 'bg-pink-400',
+   305→    },
+   306→  },
+   307→  {
+   308→    id: 'migrationrehearsal',
+   309→    name: 'MigrationRehearsal',
+   310→    port: 3114,
+   311→    folder: 'migrationrehearsal',
+   312→    tagline:
+   313→      'Rehearse DB migrations on prod-shape stats: lock windows, dangerous ops, downtime gate',
+   314→    features: ['Lock-band timeline', 'Dangerous-op rules', 'Rollback rehearsal', 'Downtime gate'],
+   315→    icon: Clapperboard,
+   316→    accent: {
+   317→      cardTop: 'border-t-2 border-t-red-400',
+   318→      cardHover: 'hover:border-red-500/40',
+   319→      cardSelected: 'ring-1 ring-red-500/40',
+   320→      iconBox: 'border-red-500/30 bg-red-500/10 text-red-300',
+   321→      text: 'text-red-300',
+   322→      chip: 'border-red-500/30 text-red-200/90',
+   323→      liveBadge: 'border-red-500/40 bg-red-500/10 text-red-300',
+   324→      dot: 'bg-red-400',
+   325→    },
+   326→  },
+   327→] as const
+   328→
+   329→const INITIAL_STATUSES: Record<ToolId, ToolStatus> = {
+   330→  envledger: 'checking',
+   331→  pageproof: 'checking',
+   332→  queuelens: 'checking',
+   333→  racebench: 'checking',
+   334→  cronatlas: 'checking',
+   335→  flagscope: 'checking',
+   336→  erroratlas: 'checking',
+   337→  timecop: 'checking',
+   338→  flakeguard: 'checking',
+   339→  backfillkit: 'checking',
+   340→  socketproof: 'checking',
+   341→  migrationrehearsal: 'checking',
+   342→}
+   343→
+   344→const LAB_PRINCIPLES: readonly { icon: LucideIcon; title: string; body: string }[] = [
+   345→  {
+   346→    icon: Terminal,
+   347→    title: 'One engine, two surfaces',
+   348→    body: 'CLI ⇄ UI parity by construction — every dashboard view renders the same engine the CLI calls.',
+   349→  },
+   350→  {
+   351→    icon: FlaskConical,
+   352→    title: 'Planted-bug fixtures as the test suite',
+   353→    body: 'Every rule proves it catches its bug — each auditor ships fixtures with known defects it must flag.',
+   354→  },
+   355→  {
+   356→    icon: ShieldCheck,
+   357→    title: 'CI-gated from day one',
+   358→    body: 'SARIF output, baselines, exit codes — drop any tool into a pipeline as a merge gate.',
+   359→  },
+   360→]
+   361→
+   362→const HEALTH_POLL_MS = 20_000
+   363→const HEALTH_TIMEOUT_MS = 2_500
+   364→
+   365→/* ------------------------------------------------------------------ */
+   366→/* Small building blocks                                               */
+   367→/* ------------------------------------------------------------------ */
+   368→
+   369→function StatusDot({ status }: { status: ToolStatus }) {
+   370→  if (status === 'live') {
+   371→    return (
+   372→      <span aria-hidden="true" className="relative flex size-2.5 shrink-0">
+   373→        <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+   374→        <span className="relative inline-flex size-2.5 rounded-full bg-emerald-400" />
+   375→      </span>
+   376→    )
+   377→  }
+   378→  return (
+   379→    <span
+   380→      aria-hidden="true"
+   381→      className={cn(
+   382→        'inline-flex size-2.5 shrink-0 rounded-full bg-slate-600',
+   383→        status === 'checking' && 'animate-pulse'
+   384→      )}
+   385→    />
+   386→  )
+   387→}
+   388→
+   389→function StatusBadge({ status, accent }: { status: ToolStatus; accent: Accent }) {
+   390→  if (status === 'live') {
+   391→    return (
+   392→      <Badge variant="outline" className={cn('gap-1.5', accent.liveBadge)}>
+   393→        <span aria-hidden="true" className={cn('size-1.5 rounded-full', accent.dot)} />
+   394→        Live
+   395→      </Badge>
+   396→    )
+   397→  }
+   398→  return (
+   399→    <Badge variant="outline" className="gap-1.5 border-slate-700 text-slate-400">
+   400→      <span aria-hidden="true" className="size-1.5 rounded-full bg-slate-600" />
+   401→      {status === 'checking' ? 'Checking' : 'Offline'}
+   402→    </Badge>
+   403→  )
+   404→}
+   405→
+   406→function statusLabel(status: ToolStatus): string {
+   407→  if (status === 'live') return 'Live'
+   408→  return status === 'checking' ? 'Checking…' : 'Offline'
+   409→}
+   410→
+   411→function ToolCard({
+   412→  tool,
+   413→  status,
+   414→  selected,
+   415→  onPreview,
+   416→}: {
+   417→  tool: Tool
+   418→  status: ToolStatus
+   419→  selected: boolean
+   420→  onPreview: (id: ToolId) => void
+   421→}) {
+   422→  const Icon = tool.icon
+   423→  return (
+   424→    <Card
+   425→      className={cn(
+   426→        'relative gap-4 border-slate-800 bg-slate-900/60 py-6 transition-colors duration-200',
+   427→        tool.accent.cardTop,
+   428→        tool.accent.cardHover,
+   429→        selected && tool.accent.cardSelected
+   430→      )}
+   431→    >
+   432→      <CardHeader>
+   433→        <div className="flex items-center gap-3">
+   434→          <span
+   435→            aria-hidden="true"
+   436→            className={cn(
+   437→              'flex size-9 shrink-0 items-center justify-center rounded-lg border',
+   438→              tool.accent.iconBox
+   439→            )}
+   440→          >
+   441→            <Icon className="size-4.5" />
+   442→          </span>
+   443→          <CardTitle className="text-base text-slate-100">{tool.name}</CardTitle>
+   444→        </div>
+   445→        <CardAction>
+   446→          <StatusBadge status={status} accent={tool.accent} />
+   447→        </CardAction>
+   448→        <CardDescription className="pt-1 leading-relaxed text-slate-400">
+   449→          {tool.tagline}
+   450→        </CardDescription>
+   451→      </CardHeader>
+   452→      <CardContent>
+   453→        <ul aria-label={`${tool.name} features`} className="flex flex-wrap gap-1.5">
+   454→          {tool.features.map((feature) => (
+   455→            <li
+   456→              key={feature}
+   457→              className={cn(
+   458→                'rounded-full border px-2.5 py-0.5 text-[11px] font-medium',
+   459→                tool.accent.chip
+   460→              )}
+   461→            >
+   462→              {feature}
+   463→            </li>
+   464→          ))}
+   465→        </ul>
+   466→      </CardContent>
+   467→      <CardFooter className="gap-3 border-slate-800/70 [.border-t]:pt-4">
+   468→        <span className="font-mono text-xs text-slate-500">:{tool.port}</span>
+   469→        <div className="ml-auto flex items-center gap-3">
+   470→          <a
+   471→            href={`/?XTransformPort=${tool.port}`}
+   472→            target="_blank"
+   473→            rel="noreferrer"
+   474→            className="inline-flex items-center gap-1 text-xs text-slate-400 transition-colors hover:text-slate-100"
+   475→            aria-label={`Open ${tool.name} UI in a new tab`}
+   476→          >
+   477→            Open UI
+   478→            <ArrowUpRight aria-hidden="true" className="size-3.5" />
+   479→          </a>
+   480→          <Button
+   481→            variant="outline"
+   482→            size="sm"
+   483→            className="h-8 border-slate-700 bg-slate-900 px-3 text-xs text-slate-200 hover:bg-slate-800 hover:text-slate-50"
+   484→            onClick={() => onPreview(tool.id)}
+   485→            aria-label={`Preview ${tool.name} in the embedded viewer`}
+   486→          >
+   487→            Preview
+   488→          </Button>
+   489→        </div>
+   490→      </CardFooter>
+   491→    </Card>
+   492→  )
+   493→}
+   494→
+   495→/* ------------------------------------------------------------------ */
+   496→/* Page                                                                */
+   497→/* ------------------------------------------------------------------ */
+   498→
+   499→export default function Home() {
+   500→  const [statuses, setStatuses] = useState<Record<ToolId, ToolStatus>>(INITIAL_STATUSES)
+   501→  const [selected, setSelected] = useState<ToolId>('envledger')
+   502→
+   503→  useEffect(() => {
+   504→    let cancelled = false
+   505→
+   506→    const checkTool = async (tool: Tool): Promise<void> => {
+   507→      const controller = new AbortController()
+   508→      const timeout = setTimeout(() => controller.abort(), HEALTH_TIMEOUT_MS)
+   509→      try {
+   510→        const res = await fetch(`/api/health?XTransformPort=${tool.port}`, {
+   511→          signal: controller.signal,
+   512→        })
+   513→        if (cancelled) return
+   514→        setStatuses((prev) => ({ ...prev, [tool.id]: res.ok ? 'live' : 'offline' }))
+   515→      } catch {
+   516→        // offline / aborted — expected while mini-services boot; stay quiet
+   517→        if (!cancelled) setStatuses((prev) => ({ ...prev, [tool.id]: 'offline' }))
+   518→      } finally {
+   519→        clearTimeout(timeout)
+   520→      }
+   521→    }
+   522→
+   523→    const poll = (): void => {
+   524→      TOOLS.forEach((tool) => void checkTool(tool))
+   525→    }
+   526→
+   527→    poll()
+   528→    const interval = setInterval(poll, HEALTH_POLL_MS)
+   529→    return () => {
+   530→      cancelled = true
+   531→      clearInterval(interval)
+   532→    }
+   533→  }, [])
+   534→
+   535→  const handlePreview = (id: ToolId): void => {
+   536→    setSelected(id)
+   537→    document.getElementById('embedded-viewer')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+   538→  }
+   539→
+   540→  return (
+   541→    <div className="dark relative flex min-h-screen flex-col bg-slate-950 text-slate-100">
+   542→      {/* ambient background glows */}
+   543→      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+   544→        <div className="absolute -top-32 left-1/4 size-96 rounded-full bg-emerald-500/10 blur-3xl" />
+   545→        <div className="absolute -right-24 top-24 size-80 rounded-full bg-violet-500/10 blur-3xl" />
+   546→        <div className="absolute -left-24 top-[560px] size-80 rounded-full bg-amber-500/10 blur-3xl" />
+   547→        <div className="absolute bottom-24 right-1/4 size-96 rounded-full bg-rose-500/10 blur-3xl" />
+   548→      </div>
+   549→
+   550→      {/* ------------------------------- header / hero ------------------------------ */}
+   551→      <header className="relative mx-auto w-full max-w-6xl px-4 pb-10 pt-14 sm:px-6 sm:pt-20 lg:px-8">
+   552→        <p className="text-xs font-medium uppercase tracking-[0.3em] text-slate-400">
+   553→          Anik Paul · DevTools Lab
+   554→        </p>
+   555→        <h1 className="mt-4 max-w-3xl text-balance text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
+   556→          <span className="bg-gradient-to-r from-emerald-300 via-amber-300 to-rose-300 bg-clip-text text-transparent">
+   557→            Production-stress
+   558→          </span>{' '}
+   559→          tools for engineers.
+   560→        </h1>
+   561→        <p className="mt-5 max-w-2xl text-pretty text-base leading-relaxed text-slate-400 sm:text-lg">
+   562→          Twelve independent, open-source developer tools. One engine each, two surfaces — CLI and UI
+   563→          in full parity. Every rule proven against planted-bug fixtures.
+   564→        </p>
+   565→
+   566→        {/* live status strip */}
+   567→        <div className="mt-10 border-y border-slate-800/80 bg-slate-900/30 py-4">
+   568→          <ul aria-label="Live health status of each tool" className="flex flex-wrap items-center gap-x-7 gap-y-3">
+   569→            {TOOLS.map((tool) => (
+   570→              <li key={tool.id} className="flex items-center gap-2">
+   571→                <StatusDot status={statuses[tool.id]} />
+   572→                <span className="text-sm font-medium text-slate-300">{tool.name}</span>
+   573→                <span className="font-mono text-xs text-slate-500">:{tool.port}</span>
+   574→                <span
+   575→                  className={cn(
+   576→                    'text-xs',
+   577→                    statuses[tool.id] === 'live' ? 'text-emerald-400' : 'text-slate-500'
+   578→                  )}
+   579→                >
+   580→                  {statusLabel(statuses[tool.id])}
+   581→                </span>
+   582→              </li>
+   583→            ))}
+   584→          </ul>
+   585→        </div>
+   586→      </header>
+   587→
+   588→      <main className="relative">
+   589→        {/* ------------------------------- tool cards ------------------------------ */}
+   590→        <section
+   591→          aria-labelledby="tools-heading"
+   592→          className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 lg:px-8"
+   593→        >
+   594→          <h2 id="tools-heading" className="text-2xl font-semibold tracking-tight">
+   595→            The tools
+   596→          </h2>
+   597→          <p className="mt-2 max-w-2xl text-sm text-slate-400">
+   598→            Each tool is a separate mini-service with its own dashboard. Preview it inline below or
+   599→            open it in a dedicated tab.
+   600→          </p>
+   601→          <div className="mt-8 grid gap-5 md:grid-cols-2">
+   602→            {TOOLS.map((tool) => (
+   603→              <ToolCard
+   604→                key={tool.id}
+   605→                tool={tool}
+   606→                status={statuses[tool.id]}
+   607→                selected={selected === tool.id}
+   608→                onPreview={handlePreview}
+   609→              />
+   610→            ))}
+   611→          </div>
+   612→        </section>
+   613→
+   614→        {/* ----------------------------- embedded viewer ---------------------------- */}
+   615→        <section
+   616→          id="embedded-viewer"
+   617→          aria-labelledby="viewer-heading"
+   618→          className="mx-auto w-full max-w-6xl scroll-mt-8 px-4 py-14 sm:px-6 lg:px-8"
+   619→        >
+   620→          <h2 id="viewer-heading" className="text-2xl font-semibold tracking-tight">
+   621→            Embedded viewer
+   622→          </h2>
+   623→          <p className="mt-2 max-w-2xl text-sm text-slate-400">
+   624→            Run any tool right here. Hit “Preview” on a card to switch.
+   625→          </p>
+   626→
+   627→          <Tabs
+   628→            value={selected}
+   629→            onValueChange={(value) => setSelected(value as ToolId)}
+   630→            className="mt-6"
+   631→          >
+   632→            <TabsList
+   633→              aria-label="Choose a tool to preview"
+   634→              className="grid h-auto w-full grid-cols-2 gap-1 rounded-lg border border-slate-800 bg-slate-900/60 p-1 sm:grid-cols-4"
+   635→            >
+   636→              {TOOLS.map((tool) => (
+   637→                <TabsTrigger
+   638→                  key={tool.id}
+   639→                  value={tool.id}
+   640→                  className="gap-2 py-1.5 text-xs sm:text-sm"
+   641→                >
+   642→                  <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', tool.accent.dot)} />
+   643→                  {tool.name}
+   644→                </TabsTrigger>
+   645→              ))}
+   646→            </TabsList>
+   647→
+   648→            {TOOLS.map((tool) => (
+   649→              <TabsContent key={tool.id} value={tool.id} className="mt-4">
+   650→                <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/40">
+   651→                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-800 bg-slate-900/60 px-4 py-2.5 text-xs text-slate-400">
+   652→                    <span className={cn('font-mono font-medium', tool.accent.text)}>:{tool.port}</span>
+   653→                    <span>Runs on port {tool.port} via the sandbox gateway</span>
+   654→                    <span aria-hidden="true" className="text-slate-600">·</span>
+   655→                    <span className="font-mono">CLI available in devtools/{tool.folder}/</span>
+   656→                    <span aria-hidden="true" className="text-slate-600">·</span>
+   657→                    <span>Docs inside the app’s Docs tab</span>
+   658→                  </div>
+   659→                  <div className="h-[780px] max-md:h-[560px]">
+   660→                    <iframe
+   661→                      src={`/?XTransformPort=${tool.port}`}
+   662→                      title={`${tool.name} dashboard`}
+   663→                      loading="lazy"
+   664→                      className="size-full border-0"
+   665→                    />
+   666→                  </div>
+   667→                </div>
+   668→              </TabsContent>
+   669→            ))}
+   670→          </Tabs>
+   671→
+   672→          <p className="mt-4 text-xs text-slate-500">
+   673→            Iframes boot each mini-service on first open — give them a moment to warm up. Use “Open
+   674→            UI ↗” on a card for a dedicated full-size tab.
+   675→          </p>
+   676→        </section>
+   677→
+   678→        {/* --------------------------- how the lab is built -------------------------- */}
+   679→        <section
+   680→          aria-labelledby="build-heading"
+   681→          className="mx-auto w-full max-w-6xl px-4 pb-16 pt-2 sm:px-6 lg:px-8"
+   682→        >
+   683→          <h2 id="build-heading" className="text-2xl font-semibold tracking-tight">
+   684→            How the lab is built
+   685→          </h2>
+   686→          <div className="mt-6 grid gap-5 sm:grid-cols-3">
+   687→            {LAB_PRINCIPLES.map((principle) => {
+   688→              const PrincipleIcon = principle.icon
+   689→              return (
+   690→                <Card
+   691→                  key={principle.title}
+   692→                  className="gap-3 border-slate-800 bg-slate-900/60 py-5"
+   693→                >
+   694→                  <CardContent className="px-5">
+   695→                    <span
+   696→                      aria-hidden="true"
+   697→                      className="flex size-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/60 text-slate-300"
+   698→                    >
+   699→                      <PrincipleIcon className="size-4" />
+   700→                    </span>
+   701→                    <h3 className="mt-3 text-sm font-semibold text-slate-100">{principle.title}</h3>
+   702→                    <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{principle.body}</p>
+   703→                  </CardContent>
+   704→                </Card>
+   705→              )
+   706→            })}
+   707→          </div>
+   708→        </section>
+   709→      </main>
+   710→
+   711→      {/* ------------------------------- sticky footer ------------------------------ */}
+   712→      <footer className="mt-auto border-t border-slate-800/80">
+   713→        <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+   714→          <p>
+   715→            © 2026 Anik Paul · DevTools Lab — EnvLedger · PageProof · QueueLens · RaceBench ·
+   716→            CronAtlas · FlagScope · ErrorAtlas · TimeCop · FlakeGuard · BackfillKit · SocketProof ·
+   717→            MigrationRehearsal · All MIT
+   718→          </p>
+   719→          <p className="font-mono">7 shipped OSS tools + this lab</p>
+   720→        </div>
+   721→      </footer>
+   722→    </div>
+   723→  )
+   724→}
+   725→

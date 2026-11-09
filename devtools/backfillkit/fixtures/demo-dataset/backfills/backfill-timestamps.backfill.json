@@ -1,0 +1,14 @@
+{
+  "name": "backfill-timestamps",
+  "description": "normalize createdAt (3 formats in the wild) to ISO-8601 UTC and set createdAtIso",
+  "source": "fixtures/demo-dataset/users.jsonl",
+  "output": "data/out/backfill-timestamps/users.jsonl",
+  "batchKey": "id",
+  "batchSize": 500,
+  "throttleRowsPerSec": 2000,
+  "transform": "parse-timestamp",
+  "invariants": [
+    { "id": "INV-CREATEDAT-ISO", "check": "every row's createdAt and createdAtIso match YYYY-MM-DDTHH:MM:SSZ on output" },
+    { "id": "INV-COUNT", "check": "output row count equals source row count" }
+  ]
+}
