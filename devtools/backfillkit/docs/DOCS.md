@@ -15,7 +15,7 @@ plan → dry-run → run (checkpointed + throttled) → verify
 - **run** — a checkpointed runner: one shard file + one fsync'd ledger write per batch, so a crash at any point resumes by *skipping* every completed batch; throttled to `throttleRowsPerSec`; `--stop-after-batches` is the crash-simulation lever
 - **verify** — recomputes **all** invariants over the **full** output, diffs the row count against the source, and re-diffs sample batches against a fresh transform of their source rows
 
-It ships as a CLI (`backfillkit plan | dry-run | run | status | resume | pause | cancel | verify | demo`) and a small Express web UI with live progress. No test framework, no build step, no eval — transforms are built-in named ops, never user code.
+It ships as a CLI (`backfillkit plan | dry-run | run | status | resume | pause | cancel | verify | compare | demo`) and a small Express web UI with live progress. No test framework, no build step, no eval — transforms are built-in named ops, never user code.
 
 ## 2. The problem
 
@@ -116,7 +116,8 @@ backfillkit/
 │       ├── runner.ts           # checkpointed/throttled runner + ledger + pause/cancel
 │       ├── verifier.ts         # full-output invariant verify + row-count diff + re-diff
 │       ├── registry.ts         # defs + runs registry (server main data)
-│       └── reporter.ts         # version, ANSI tables, Markdown/CSV export
+│       ├── reporter.ts         # version, ANSI tables, Markdown/CSV export
+│       └── compare.ts          # side-by-side run comparison (throughput, deltas, batch sets)
 ├── fixtures/demo-dataset/      # 4,000 deterministic rows + 4 defs (see its README)
 └── docs/DOCS.md                # this file
 ```
@@ -165,6 +166,7 @@ The bundled fixture is deterministic: **4,000 rows · 16 batches @ 250 · 250 di
 | `backfillkit pause <runId>` | — | Mark for pause — the runner checks the flag between batches (cross-process via the ledger file) | 0, 2 |
 | `backfillkit cancel <runId>` | `--force` | Mark for cancellation; `--force` marks the ledger cancelled immediately (dead runner) | 0, 2 |
 | `backfillkit verify <runId>` | — | All invariants over the FULL output + row-count diff + sample re-diff; exit 1 on failure; completed runs only | 0, 1, 2 |
+| `backfillkit compare <a> <b>` | `--json` | Side-by-side two runs: def, transform, source, status, progress %, rows, batches done/total, failed batches, errors, skipped-completed, duration, avg/peak throughput (from ledger samples), B − A deltas and the `doneBatchIds` set diff. Informational — reads two ledgers, writes nothing | 0, 2 |
 | `backfillkit demo` | — | plan → dry-run → crash-sim(5) → resume → verify → explode-demo with golden checks; always exit 0 | 0 |
 
 Exit codes: **0** ok · **1** failed run / verify failure / dry-run gate · **2** usage error (bad def, bad runId, missing `--i-am-sure`, bad flag).
@@ -186,6 +188,7 @@ Paths: all tool-owned paths resolve via `import.meta.url` (never `process.cwd()`
 | POST | `/api/runs/:id/resume` | `{retryFailed?}` → `202` + `LedgerView` — continues the run in-process |
 | POST | `/api/runs/:id/cancel` | `{force?}` — flag for hosted/CLI runs; direct cancel for stale ledgers |
 | POST | `/api/verify` | `{runId}` → `VerifyReport` (invariants over FULL output + row-count diff + sample re-diff) |
+| GET | `/api/compare?a=<runId>&b=<runId>` | `CompareResult` — side-by-side ledger stats + deltas (B − A) + batch-set diff (`doneBatchIds`: shared / only-in-A / only-in-B, sample ids capped at 8). Read-only (no history); missing params or unknown runId → 400 |
 | POST | `/api/reset` | Wipe `data/backfills` + `data/out` (never touches fixtures) + clears history |
 | GET | `/api/history` | Last 8 actions, newest first (`{entries: [{id, at, action, target, summary}]}`) |
 | GET | `/api/export?format=json\|md\|csv` | Download the registry report as an attachment |
@@ -197,12 +200,13 @@ HTML and API responses carry `Cache-Control: no-store`. The port comes from `pro
 
 ## 9. Web UI guide
 
-Six tabs, vanilla JS, no build step, no CDN:
+Seven tabs, vanilla JS, no build step, no CDN:
 
 - **Dashboard** — the definition input card (text input resolving like the CLI + bundled-def quick chips + **Plan** and **Dry-run** buttons with a samples selector), the plan card (stat cards for rows / batches × size / ETA / warnings, a throttle bar with the 5,000 rows/s unsafe line, invariant chips, source sha256), plan warnings, the **dry-run diff viewer** (per-batch cards with before → after field changes, red/green highlights, transform errors marked) and sample-scope invariants. `⬇ JSON / ⬇ MD / ⬇ CSV` export buttons.
 - **Run** — start controls (definition, the **i-am-sure checkbox that keeps Start disabled until checked**, stop-after-batches for the crash simulation, keep-going) and **live progress**: status chip + message, progress bar, rows done/total, batches, current batch, measured throughput, ETA, skipped-completed counter, an inline-SVG throughput sparkline fed by `stats.samples`, the errors-with-retries table, and Pause / Resume / Retry-failed / Cancel. The tab polls `GET /api/runs/:id` every second while the run is active and auto-adopts a running run (survives a page reload).
 - **Runs** — every ledger on disk as a table (status chips, skipped-completed counts, failed batches, errors) with a full ledger detail on click.
 - **Verify** — run selector + the verify report: pass/fail banner, row-count cards, per-invariant pass/fail rows, the sample re-diff summary, and B002 findings.
+- **Compare** — pick any two runs from the dropdowns (labeled `runId · defName · status`) and press **Compare**: a side-by-side table (metric | A | B | Δ for rows done, batches done, errors, skipped-completed, duration, avg/peak throughput and progress; Δ = B − A), the `doneBatchIds` batch-set summary (shared / only-in-A / only-in-B with sample ids capped at 8), plus the same-def / same-source flags and the honesty note. Errors surface as toasts with the server's message.
 - **History** — the last 8 server actions (plan, dry-run, run, pause/resume/cancel, verify, reset).
 - **Docs** — `docs/DOCS.md`, rendered server-side by the dependency-free Markdown renderer.
 
@@ -220,6 +224,7 @@ Tab data is lazy-loaded on first open and cached; skeletons show while loading; 
 | Pause / resume / cancel | `pause` / `resume` / `cancel` | Run tab buttons | `requestPause/executeRun/requestCancel` |
 | Runs list | `status` | Runs tab | `listLedgers()` |
 | Verify | `verify <runId>` | Verify tab | `verifyRun()` |
+| Run comparison | `compare <a> <b>` | Compare tab | `compareRuns()` |
 | Docs | `docs/DOCS.md` | Docs tab | same file via `/api/docs` |
 
 The server's runner **is** the CLI's runner (`executeRun`) — parity by construction, not by imitation.
@@ -308,3 +313,14 @@ bun run demo                                   # golden: 4000 rows · 16 batches
 ## 16. License
 
 MIT © Anik Paul — see `LICENSE`.
+
+## What's new in v0.2.0
+
+**Run comparison** — a new read-only `compare` surface with full CLI ⇄ UI parity puts any two run ledgers side by side:
+
+- **CLI** — `backfillkit compare <a> <b> [--json]`: one padded side-by-side table (def, transform, source, status, progress %, rows done, batches done/total, failed batches, errors, skipped-completed, duration, avg/peak throughput) plus a deltas line and a batch-set line; unknown run id → usage error (exit 2), otherwise exit 0 (informational).
+- **HTTP** — `GET /api/compare?a=<runId>&b=<runId>` returns a `CompareResult` (`meta`, `a`, `b`, `deltas`, `batchSet`, `sameDef`, `sameSource`, `note`); missing params or unknown run ids → actionable 400; records no history.
+- **Web UI** — a new **Compare** tab: two run dropdowns + a side-by-side table with a Δ column, the batch-set summary and the note.
+- **Throughput from samples** — avg is (last − first) `stats.samples` point over Δt; peak is the max instantaneous rate between consecutive points (samples are capped at 200 points by the runner).
+- **Batch-set diff** — set difference over `doneBatchIds`: shared / only-in-A / only-in-B with sample ids (capped at 8 each).
+- **Honest comparability** — `sameDef` / `sameSource` flags and a one-line `note`; runs against different source snapshots aren't directly comparable when `sameSource` is false.

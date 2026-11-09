@@ -3,6 +3,7 @@ import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  compareRuns,
   dryRun,
   executeRun,
   hasDryRunMarker,
@@ -18,6 +19,7 @@ import {
   verifyRun,
 } from "../engine/index";
 import {
+  compareLines,
   dryRunLines,
   findingsTable,
   getVersion,
@@ -131,6 +133,7 @@ Examples:
   $ backfillkit resume <runId>
   $ backfillkit pause <runId> | cancel <runId>
   $ backfillkit verify <runId>
+  $ backfillkit compare backfill-<id-a> backfill-<id-b>     # side-by-side two runs (throughput, rework, batch sets)
   $ backfillkit demo
 
 Exit codes:
@@ -357,6 +360,26 @@ program
     if (!report.ok) {
       process.exitCode = 1;
     }
+  });
+
+program
+  .command("compare")
+  .description(
+    "side-by-side two runs — ledger stats, sample-derived avg/peak throughput, B − A deltas and the doneBatchIds set diff (informational, always exits 0)",
+  )
+  .argument("<a>", "run id A (see `backfillkit status`)")
+  .argument("<b>", "run id B (see `backfillkit status`)")
+  .option("--json", "print the full CompareResult JSON instead of the human table", false)
+  .action((a: string, b: string, opts: { json?: boolean }) => {
+    // unknown ids → failUsage (exit 2), same surface as `status <runId>`
+    mustLoadLedger(a);
+    mustLoadLedger(b);
+    const result = compareRuns(a, b, VERSION);
+    if (opts.json) {
+      process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      return;
+    }
+    for (const line of compareLines(result)) console.log(line);
   });
 
 program

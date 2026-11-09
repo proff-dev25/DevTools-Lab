@@ -1,5 +1,5 @@
 /* MigrationRehearsal UI — vanilla SPA. No build step, no CDNs, no dependencies.
- * Tabs: Dashboard | Timeline | Risks | Gate | History | Docs.
+ * Tabs: Dashboard | Timeline | Risks | Gate | Sensitivity | History | Docs.
  * Tab data is lazy-loaded on first open and cached in memory.
  * Every duration/lock number shown carries an "estimated" marker (~ prefix or badge).
  */
@@ -9,7 +9,16 @@
   // Spec helper: every API call carries the XTransformPort marker.
   const api = (p, opts) =>
     fetch(p + (p.includes("?") ? "&" : "?") + "XTransformPort=" + window.XT_PORT, opts).then((r) => {
-      if (!r.ok) throw new Error("HTTP " + r.status);
+      if (!r.ok) {
+        // Surface the server's actionable message when it sends one (JSON {error}).
+        return r
+          .json()
+          .catch(() => null)
+          .then((body) => {
+            const detail = body && typeof body === "object" && body.error ? ": " + body.error : "";
+            throw new Error("HTTP " + r.status + detail);
+          });
+      }
       return r.json();
     });
 
@@ -23,8 +32,10 @@
     history: null,
     docs: null,
     gate: null,
+    sensitivity: null,
+    osc: null,
     filter: "all",
-    loaded: { dashboard: false, timeline: false, risks: false, gate: false, history: false, docs: false },
+    loaded: { dashboard: false, timeline: false, risks: false, gate: false, sensitivity: false, history: false, docs: false },
   };
 
   const $ = (sel) => document.querySelector(sel);
@@ -33,6 +44,7 @@
     timeline: $("#pane-timeline"),
     risks: $("#pane-risks"),
     gate: $("#pane-gate"),
+    sensitivity: $("#pane-sensitivity"),
     history: $("#pane-history"),
     docs: $("#pane-docs"),
   };
@@ -308,6 +320,251 @@
     }
   }
 
+  // ── Sensitivity (v0.2.0) ────────────────────────────────────
+  function renderSensitivityControls() {
+    return (
+      '<div class="card target-card">' +
+      '<div class="card-title">Volume sensitivity sweep</div>' +
+      '<div class="target-row">' +
+      '<label class="gate-label" for="sens-volumes">Volumes (% of prod, comma-separated)</label>' +
+      '<input id="sens-volumes" class="target-input gate-input" type="text" spellcheck="false" value="20,50,100" />' +
+      '<label class="gate-label" for="sens-budget">Budget (s/step)</label>' +
+      '<input id="sens-budget" class="target-input gate-input" type="number" min="1" max="3600" step="1" value="30" />' +
+      '<button class="btn" id="sens-run" type="button">▶ Run analysis</button>' +
+      "</div>" +
+      '<div class="subtle">Re-runs the static rehearsal at each volume and compares the estimated write-lock windows against the budget. The cost model is linear in rows — the sweep exposes where estimates cross the budget, nothing more.</div>' +
+      "</div>"
+    );
+  }
+
+  function renderSensitivity(s) {
+    const results = $("#sens-results");
+    if (!results) return;
+    const pcts = s.volumes.map((v) => v.scalePct);
+    const maxPct = pcts[pcts.length - 1] ?? 0;
+    const maxPoint = s.volumes[s.volumes.length - 1];
+    const cliff = s.cliffPct === null ? "—" : s.cliffPct + " %";
+    const worstOver = maxPoint ? maxPoint.stepsOverBudget.length : 0;
+    const overNames = maxPoint && maxPoint.stepsOverBudget.length ? maxPoint.stepsOverBudget.map((x) => x.step).join(", ") : "none";
+
+    // 3 stat cards
+    let html =
+      '<div class="stats" style="grid-template-columns: repeat(3, 1fr);">' +
+      '<div class="card stat ' + (s.cliffPct === null ? "pass" : "lock") + '"><div class="stat-label">Scaling cliff' +
+      (s.budgetSec === null ? " (no budget)" : " @" + s.budgetSec + "s") + '</div><div class="stat-value">' + esc(cliff) + "</div>" +
+      '<div class="stat-sub">first volume over budget · estimated' + estBadge + "</div></div>" +
+      '<div class="card stat lock"><div class="stat-label">Worst lock @' + maxPct + "%</div>" +
+      '<div class="stat-value">~' + (maxPoint ? fmtDur(maxPoint.maxLockMs) : "?") + "</div>" +
+      '<div class="stat-sub">worst estimated write-lock window' + estBadge + "</div></div>" +
+      '<div class="card stat ' + (worstOver > 0 ? "block" : "pass") + '"><div class="stat-label">Steps over budget @' + maxPct + "%</div>" +
+      '<div class="stat-value">' + worstOver + "</div>" +
+      '<div class="stat-sub" title="' + esc(overNames) + '">' + esc(overNames.length > 44 ? overNames.slice(0, 43) + "…" : overNames) + "</div></div>" +
+      "</div>";
+
+    // per-volume summary chips
+    html +=
+      '<div class="sens-chips">' +
+      s.volumes
+        .map(
+          (v) =>
+            '<span class="chip ' + (v.gateWouldFail ? "high" : "pass") + '" title="estimated, cost-model only">@' + v.scalePct +
+            "% · ~" + fmtDur(v.totalDurationMs) + " total · worst ~" + fmtDur(v.maxLockMs) + " · " +
+            v.stepsOverBudget.length + " over</span>",
+        )
+        .join("") +
+      "</div>";
+
+    // per-step lock matrix
+    html +=
+      '<div class="card" style="margin-bottom:14px"><div class="card-title">Per-step estimated lock matrix</div>' +
+      '<div class="scroll-x"><table class="matrix"><thead><tr><th>STEP</th><th>TABLES</th>' +
+      pcts.map((p) => "<th>LOCK @" + p + "%</th>").join("") + "</tr></thead><tbody>" +
+      s.perStep
+        .map((row) => {
+          const cells = pcts
+            .map((p) => {
+              const lock = row.lockMsByVolume[String(p)] ?? 0;
+              const over = row.overBudgetAt !== null && p >= row.overBudgetAt && lock > 0;
+              const cliffMark = row.overBudgetAt === p ? ' <span class="cliff-mark" title="first volume over budget">⚑cliff</span>' : "";
+              return (
+                '<td class="num' + (over ? " over-cell" : "") + '">~' + fmtDur(lock) +
+                (over ? '<span class="over-badge">over</span>' : "") + cliffMark + "</td>"
+              );
+            })
+            .join("");
+          return "<tr><td>" + esc(row.step) + '</td><td class="num">' + esc(row.tables) + "</td>" + cells + "</tr>";
+        })
+        .join("") +
+      "</tbody></table></div>" +
+      '<div class="subtle" style="margin-top:8px">' + esc(s.note) + "</div></div>";
+
+    results.innerHTML = html;
+  }
+
+  async function runSensitivity() {
+    const btn = $("#sens-run");
+    const results = $("#sens-results");
+    if (!btn || !results) return;
+    const volumesRaw = ($("#sens-volumes").value || "").trim();
+    const budgetRaw = ($("#sens-budget").value || "").trim();
+    const payload = {};
+    if (volumesRaw) payload.volumes = volumesRaw;
+    if (budgetRaw !== "") {
+      const budget = Number(budgetRaw);
+      if (Number.isFinite(budget)) payload.budget = budget;
+    }
+    btn.disabled = true;
+    results.innerHTML = '<div class="skeleton card-skel"></div>';
+    try {
+      const s = await api("/api/sensitivity", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      state.sensitivity = s;
+      renderSensitivity(s);
+      toast(
+        s.cliffPct === null
+          ? "sensitivity sweep done — no volume crosses the budget"
+          : "sensitivity sweep done — scaling cliff at " + s.cliffPct + " %",
+        s.cliffPct !== null,
+      );
+    } catch (err) {
+      showError(true);
+      results.innerHTML = '<div class="empty">Sensitivity analysis failed: ' + esc(err.message) + "</div>";
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // ── OSC playbook (v0.2.0) ───────────────────────────────────
+  function oscToMarkdownLocal(osc) {
+    const L = [];
+    L.push("# Online-migration playbook");
+    L.push("");
+    if (!osc.steps.length) {
+      L.push("_No risky operations detected._");
+      L.push("");
+    }
+    for (const s of osc.steps) {
+      L.push("## " + s.step);
+      L.push("");
+      L.push("ops: " + s.ops.join(", ") + (s.basedOnFindings.length ? " · findings basis: " + s.basedOnFindings.join(", ") : ""));
+      L.push("");
+      for (const r of s.recipes) {
+        L.push("### " + r.title);
+        L.push("");
+        L.push("op: " + r.op + " · engine: " + r.engine);
+        L.push("");
+        L.push("```sql");
+        for (const line of r.sql) L.push(line);
+        L.push("```");
+        L.push("");
+        for (const n of r.notes) L.push("- " + n);
+        L.push("");
+      }
+    }
+    L.push("> " + osc.disclaimer);
+    return L.join("\n");
+  }
+
+  function copyPlaybook() {
+    const osc = state.osc;
+    if (!osc) return;
+    const md = oscToMarkdownLocal(osc);
+    const done = () => toast("⧉ playbook copied (markdown)");
+    const fallback = () => {
+      const ta = document.createElement("textarea");
+      ta.value = md;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        done();
+      } catch (e) {
+        toast("copy failed — clipboard unavailable", true);
+      }
+      ta.remove();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(md).then(done, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  function renderOsc(osc) {
+    const card = $("#osc-card");
+    if (!card) return;
+    const engineClass = (engine) => (engine === "postgres" ? "medium" : engine === "mysql" ? "high" : "info");
+    card.innerHTML =
+      '<div class="card" style="margin-top:14px"><div class="card-title">Online-migration playbook (OSC)</div>' +
+      '<div class="finding-head" style="margin-bottom:10px">' +
+      '<span class="subtle">' + osc.steps.length + ' step(s) with risky operations · deterministic from the current report</span>' +
+      '<button class="btn ghost" id="osc-copy" type="button">⧉ Copy playbook (markdown)</button></div>' +
+      (osc.steps.length === 0
+        ? '<div class="empty">No risky operations detected — nothing needs an online migration.</div>'
+        : osc.steps
+            .map(
+              (s) =>
+                '<div class="osc-step"><div class="tl-name">' + esc(s.step) + "</div>" +
+                '<div class="tl-meta">ops: ' + esc(s.ops.join(", ")) +
+                (s.basedOnFindings.length
+                  ? " · findings: " + s.basedOnFindings.map((f) => esc(f.split(":")[0])).join(", ")
+                  : "") +
+                "</div>" +
+                s.recipes
+                  .map(
+                    (r) =>
+                      '<div class="osc-recipe"><div class="finding-head"><span class="finding-title">' + esc(r.title) + "</span>" +
+                      '<span class="code-chip ' + engineClass(r.engine) + '">' + esc(r.engine) + "</span>" +
+                      '<span class="chip">' + esc(r.op) + "</span></div>" +
+                      '<pre class="osc-sql">' + r.sql.map((line) => esc(line)).join("\n") + "</pre>" +
+                      (r.notes.length
+                        ? '<ul class="osc-notes">' + r.notes.map((n) => "<li>" + esc(n) + "</li>").join("") + "</ul>"
+                        : "") +
+                      "</div>",
+                  )
+                  .join("") +
+                "</div>",
+            )
+            .join("")) +
+      '<div class="subtle" style="margin-top:10px">⚠ ' + esc(osc.disclaimer) + "</div></div>";
+    const copyBtn = $("#osc-copy");
+    if (copyBtn) copyBtn.addEventListener("click", copyPlaybook);
+  }
+
+  async function loadOsc() {
+    try {
+      const osc = await api("/api/osc");
+      state.osc = osc;
+      renderOsc(osc);
+    } catch (err) {
+      const card = $("#osc-card");
+      if (card) card.innerHTML = '<div class="empty">OSC playbook unavailable: ' + esc(err.message) + "</div>";
+    }
+  }
+
+  async function loadSensitivity() {
+    const body = $("#sensitivity-body");
+    body.innerHTML =
+      renderSensitivityControls() +
+      '<div id="sens-results"><div class="empty">Run the analysis to sweep the volumes (defaults: 20 / 50 / 100 %).</div></div>' +
+      '<div id="osc-card"><div class="skeleton card-skel"></div></div>';
+    $("#sens-run").addEventListener("click", () => void runSensitivity());
+    $("#sens-volumes").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") void runSensitivity();
+    });
+    $("#sens-budget").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") void runSensitivity();
+    });
+    void loadOsc(); // playbook card, lazy on first open
+    await runSensitivity(); // initial sweep with the default volumes
+    state.loaded.sensitivity = true;
+  }
+
   // ── History ─────────────────────────────────────────────────
   function renderHistory(entries) {
     const list = $("#history-list");
@@ -345,18 +602,24 @@
     state.report = report;
     state.timeline = null;
     state.gate = null;
+    state.sensitivity = null;
+    state.osc = null;
     state.filter = "all";
     renderDashboard(report);
     state.loaded.dashboard = true;
     state.loaded.timeline = false;
     state.loaded.risks = false;
     state.loaded.gate = false;
+    state.loaded.sensitivity = false;
     // refresh whichever extra tabs were already open
     if (state.loaded.history) void loadHistory();
     if (panes.timeline.classList.contains("hidden") === false) void loadTimeline();
     if (panes.risks.classList.contains("hidden") === false) {
       state.loaded.risks = false;
       void loadRisks();
+    }
+    if (panes.sensitivity.classList.contains("hidden") === false) {
+      void loadSensitivity();
     }
   }
 
@@ -473,6 +736,7 @@
     });
     if (name === "timeline" && !state.loaded.timeline) void loadTimeline();
     if (name === "risks" && !state.loaded.risks) void loadRisks();
+    if (name === "sensitivity" && !state.loaded.sensitivity) void loadSensitivity();
     if (name === "history" && !state.loaded.history) void loadHistory();
     if (name === "docs" && !state.loaded.docs) void loadDocs();
     if (name === "gate" && !state.loaded.gate) {

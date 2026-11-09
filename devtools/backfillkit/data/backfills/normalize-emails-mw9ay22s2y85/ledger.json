@@ -1,0 +1,109 @@
+{
+  "runId": "normalize-emails-mw9ay22s2y85",
+  "defName": "normalize-emails",
+  "defPath": "fixtures/demo-dataset/backfills/normalize-emails.backfill.json",
+  "transform": "normalize-email",
+  "source": "fixtures/demo-dataset/users.jsonl",
+  "output": "data/out/normalize-emails/users.jsonl",
+  "batchKey": "id",
+  "batchSize": 250,
+  "totalBatches": 16,
+  "sourceRows": 4000,
+  "throttleRowsPerSec": 2000,
+  "sourceHash": "fcbfc8b53fe2696918e9759ecba13d5ec63b796c5d84272d5ad24934795dcb87",
+  "status": "completed",
+  "doneBatchIds": [
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15"
+  ],
+  "failedBatches": {},
+  "skippedCompleted": 0,
+  "stats": {
+    "rowsDone": 4000,
+    "errors": 0,
+    "startedAt": "2026-11-09T13:33:45.605Z",
+    "updatedAt": "2026-11-09T13:33:47.613Z",
+    "samples": [
+      {
+        "t": 1,
+        "rowsDone": 250
+      },
+      {
+        "t": 126,
+        "rowsDone": 500
+      },
+      {
+        "t": 252,
+        "rowsDone": 750
+      },
+      {
+        "t": 376,
+        "rowsDone": 1000
+      },
+      {
+        "t": 500,
+        "rowsDone": 1250
+      },
+      {
+        "t": 625,
+        "rowsDone": 1500
+      },
+      {
+        "t": 751,
+        "rowsDone": 1750
+      },
+      {
+        "t": 877,
+        "rowsDone": 2000
+      },
+      {
+        "t": 1003,
+        "rowsDone": 2250
+      },
+      {
+        "t": 1129,
+        "rowsDone": 2500
+      },
+      {
+        "t": 1254,
+        "rowsDone": 2750
+      },
+      {
+        "t": 1378,
+        "rowsDone": 3000
+      },
+      {
+        "t": 1504,
+        "rowsDone": 3250
+      },
+      {
+        "t": 1630,
+        "rowsDone": 3500
+      },
+      {
+        "t": 1756,
+        "rowsDone": 3750
+      },
+      {
+        "t": 1880,
+        "rowsDone": 4000
+      }
+    ],
+    "endedAt": "2026-11-09T13:33:47.613Z"
+  },
+  "message": "completed — 4000 rows written to data/out/normalize-emails/users.jsonl"
+}

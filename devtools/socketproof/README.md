@@ -4,7 +4,8 @@
 > Record real WebSocket sessions into replayable traces, infer per-event payload
 > contracts, assert live servers against them, chaos-replay disconnects / duplicate
 > delivery / reordering / slow consumers / bursts, and run scripted scenario specs —
-> deterministic, seeded, and CI-gated.
+> deterministic, seeded, and CI-gated. v0.2.0 adds golden contract baselines and
+> standalone replay-script export.
 
 Part of the **DevTools Lab** by Anik Paul — one engine, two surfaces (CLI ⇄ UI in full
 parity), planted-bug fixtures as the test suite.
@@ -19,6 +20,9 @@ bun run cli -- record --demo --out traces/demo.json
 bun run cli -- check --trace traces/demo.json --url demo
 bun run cli -- chaos --trace traces/demo.json --url demo --profile all --seed 42
 bun run cli -- scenarios --url demo
+bun run cli -- golden promote traces/demo.json
+bun run cli -- golden check --demo --seconds 3
+bun run cli -- replay traces/demo.json --out replay.js
 bun run typecheck
 ```
 
@@ -39,6 +43,12 @@ Every command accepts `--url ws://host:port` to audit a real server, or `--url d
 5. **Scenarios** — scripted JSON specs (`send / expect / disconnect / reconnect /
    assertNoGaps`) with per-step timeouts and ✓/✗ results.
 6. **Diff** — two traces: events added/removed, count deltas, schema drift.
+7. **Golden** (v0.2.0) — promote one trace's contract to a persisted baseline
+   (`data/golden.json`), then re-record fresh sessions against any live target and diff them
+   against it: missing events (G001), unexpected events (G002), schema drift (G003). Exit 1 on
+   drift — a CI gate for protocol regressions. `golden show` prints the baseline.
+8. **Replay export** (v0.2.0) — generate a standalone Node replay script for every recorded OUT
+   frame (real pacing, gaps capped at 500ms, every IN frame logged as JSON).
 
 ## Golden numbers (bundled fixture — verified by `bun run demo`)
 
@@ -57,25 +67,27 @@ by ackId).
 ## Findings catalog
 
 `SP001–SP005` contract checks · `SC001–SC005` chaos findings · `SF001–SF003` scenario
-failures — full table with severities and fix recipes in
-[`docs/DOCS.md`](docs/DOCS.md).
+failures · `G001–G003` golden-baseline drift (v0.2.0) — full table with severities and fix
+recipes in [`docs/DOCS.md`](docs/DOCS.md).
 
 ## HTTP API (same engine as the CLI)
 
 `GET /api/health` · `GET /api/report` · `POST /api/record {url|demo, seconds}` ·
 `POST /api/infer {trace}` · `POST /api/check {trace, url|demo}` ·
 `POST /api/chaos {trace, url|demo, profile, seed}` · `POST /api/scenarios {dir|demo}` ·
-`POST /api/diff {a, b}` · `GET /api/traces` · `GET /api/history` ·
-`GET /api/export?format=json|md` · `GET /api/docs`
+`POST /api/diff {a, b}` · `GET /api/golden` · `POST /api/golden/promote {trace}` ·
+`POST /api/golden/check {url|demo, seconds}` · `GET /api/replay/:name` · `GET /api/traces` ·
+`GET /api/history` · `GET /api/export?format=json|md|csv` · `GET /api/docs`
 
 ## Architecture
 
 ```
-src/engine/   pure deterministic core (recorder, schema, check, chaos, scenarios, diff)
+src/engine/   pure deterministic core (recorder, schema, check, chaos, scenarios, diff, goldenbase, replay)
 src/cli/      thin Commander wrapper (exit codes 0/1/2)
 src/server/   Express: serves the engine over HTTP + the static UI
 src/ui/       vanilla HTML/CSS/JS dashboard (no frameworks, no build step, no CDNs)
 fixtures/     ws chat server with planted bugs + scenario pack (the test corpus)
+data/         traces/*.json + golden.json (the promoted contract baseline, v0.2.0)
 docs/         DOCS.md — full reference rendered inside the app's Docs tab
 ```
 

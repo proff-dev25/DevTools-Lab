@@ -1,13 +1,13 @@
 /**
- * Finding catalog — SP* (contract check), SC* (chaos), SF* (scenarios).
- * Shared by the CLI printers, the UI and the docs so ids/severities/fix hints
- * stay in sync everywhere.
+ * Finding catalog — SP* (contract check), SC* (chaos), SF* (scenarios),
+ * G* (golden baseline, v0.2.0). Shared by the CLI printers, the UI and the
+ * docs so ids/severities/fix hints stay in sync everywhere.
  */
 import type { Finding, Severity } from "./types";
 
 export interface CatalogEntry {
   code: string;
-  family: "check" | "chaos" | "scenario";
+  family: "check" | "chaos" | "scenario" | "golden";
   severity: Severity;
   title: string;
   catches: string;
@@ -119,6 +119,30 @@ export const FINDING_CATALOG: CatalogEntry[] = [
     catches: "The scenario could not open (or re-open) the socket at all.",
     fix: "Verify the target URL/port; if the server died, check its logs for a crasher.",
   },
+  {
+    code: "G001",
+    family: "golden",
+    severity: "critical",
+    title: "Golden event missing",
+    catches: "An event that is in the promoted golden contract never arrived from the fresh live session.",
+    fix: "Restore the missing event on the server, or re-promote the golden baseline if the event was removed deliberately.",
+  },
+  {
+    code: "G002",
+    family: "golden",
+    severity: "medium",
+    title: "Unexpected new event",
+    catches: "The fresh live session emitted an event name that the golden contract never saw.",
+    fix: "Fold the new event into the protocol spec and re-promote the golden baseline, or stop emitting it.",
+  },
+  {
+    code: "G003",
+    family: "golden",
+    severity: "high",
+    title: "Schema drift vs golden",
+    catches: "A shared event's payload shape drifted from the promoted golden contract (key added/removed, type changed).",
+    fix: "Align the payload with the golden contract — or version the protocol and re-promote the baseline deliberately.",
+  },
 ];
 
 export function catalogEntry(code: string): CatalogEntry | undefined {
@@ -127,7 +151,7 @@ export function catalogEntry(code: string): CatalogEntry | undefined {
 
 /** Sort findings deterministically: severity rank, then code, then id. */
 export function sortFindings(findings: Finding[]): Finding[] {
-  const rank: Record<string, number> = { SP001: 0, SP002: 1, SP003: 2, SP004: 3, SP005: 4, SC001: 5, SC002: 6, SC003: 7, SC004: 8, SC005: 9, SF001: 10, SF002: 11, SF003: 12 };
+  const rank: Record<string, number> = { SP001: 0, SP002: 1, SP003: 2, SP004: 3, SP005: 4, SC001: 5, SC002: 6, SC003: 7, SC004: 8, SC005: 9, SF001: 10, SF002: 11, SF003: 12, G001: -1, G002: 13, G003: 14 };
   return [...findings].sort((a, b) => {
     const ra = rank[a.code] ?? 99;
     const rb = rank[b.code] ?? 99;

@@ -8,6 +8,9 @@
 Part of the **DevTools Lab** by Anik Paul — one engine, two surfaces (CLI ⇄ UI in full
 parity), planted-bug fixtures as the test suite.
 
+Current release: **v0.2.0** — adds **Compare** (side-by-side run ledgers: throughput
+from `stats.samples`, B − A deltas, `doneBatchIds` batch-set diff).
+
 ## Quickstart
 
 ```bash
@@ -19,6 +22,7 @@ bun run cli -- dry-run normalize-emails --samples 20
 bun run cli -- run normalize-emails --i-am-sure
 bun run cli -- status
 bun run cli -- verify <runId>
+bun run cli -- compare <runIdA> <runIdB>   # side-by-side two runs (throughput, rework, batch sets)
 bun run typecheck
 ```
 
@@ -35,7 +39,10 @@ Exit codes: `0` ok · `1` failed run / verify failure · `2` usage error.
    where it stopped (`skipped N completed batches` is printed — the zero-rework proof).
    Throttled to rows/sec; pause/cancel supported.
 4. **Verify** — recompute ALL invariants across the full output dataset + row-count diff.
-5. **Destructive guard** — `run` requires `--i-am-sure`; skipping the dry-run earns a
+5. **Compare** — put any two runs side by side: ledger stats, sample-derived avg/peak
+   throughput, B − A deltas and the `doneBatchIds` batch-set diff (`compare <a> <b>`,
+   `GET /api/compare`, or the Compare tab) — read-only, with an honest comparability note.
+6. **Destructive guard** — `run` requires `--i-am-sure`; skipping the dry-run earns a
    warning finding (B005) and the flag must be passed deliberately.
 
 Definitions are declarative JSON (`*.backfill.json`): source dataset, batch key/size,
@@ -72,8 +79,8 @@ datasets standing in for DB cursors — the batch/checkpoint/throttle/verify mec
 
 `GET /api/health` · `GET /api/report` · `GET /api/plan?def=` · `POST /api/dry-run {def, samples?}` ·
 `POST /api/run {def, iAmSure, stopAfterBatches?}` · `GET /api/runs` · `GET /api/runs/:id` ·
-`POST /api/runs/:id/pause|resume|cancel` · `POST /api/verify {runId}` · `POST /api/reset` ·
-`GET /api/history` · `GET /api/export?format=json|md|csv` · `GET /api/docs`
+`POST /api/runs/:id/pause|resume|cancel` · `POST /api/verify {runId}` · `GET /api/compare?a=<runIdA>&b=<runIdB>` ·
+`POST /api/reset` · `GET /api/history` · `GET /api/export?format=json|md|csv` · `GET /api/docs`
 
 The server hosts runs in-process with the **same runner code path the CLI uses** — the
 UI's live dashboard (progress bar, throughput sparkline, ETA, errors-with-retries,

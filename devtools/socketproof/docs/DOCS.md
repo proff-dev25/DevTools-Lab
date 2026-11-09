@@ -34,6 +34,9 @@ bun run cli -- check --trace traces/demo.json --url demo
 bun run cli -- chaos --trace traces/demo.json --url demo --profile all --seed 42
 bun run cli -- scenarios --url demo
 bun run cli -- diff a.json b.json
+bun run cli -- golden promote traces/demo.json
+bun run cli -- golden check --demo --seconds 3
+bun run cli -- replay traces/demo.json --out replay.js
 bun run cli -- demo    # full golden pipeline against the bundled fixture
 
 # typecheck
@@ -89,6 +92,10 @@ Exit codes: **0** clean / demo ran · **1** gate failed (findings or failed scen
 | `chaos` | `--trace <file>` · `--url <ws\|demo>` · `--profile dupes\|disconnects\|reorder\|slow\|flood\|all` · `--seed <n>` · `--json` | chaos-replay with injections, then a coherence probe (exit 1 on findings) |
 | `scenarios` | `--dir <path>` (default: bundled pack) · `--url <ws\|demo>` · `--json` | run scripted scenario JSONs (exit 1 if any fail) |
 | `diff` | `<a.json> <b.json>` · `--json` | event set added/removed, count deltas, schema drift, frame delta |
+| `golden promote` | `<trace>` (required) | promote a trace's inferred contract to the golden baseline (`data/golden.json`); prints trace, hash, event count |
+| `golden show` | `--json` | print the current golden baseline — or `(no golden promoted yet)` |
+| `golden check` | `--url <ws\|demo>` XOR `--demo` (exactly one) · `--seconds 1-30` · `--json` | record a FRESH session (never persisted) and compare its contract to the baseline: missing events (G001), unexpected events (G002), schema drift (G003); exit 1 on drift |
+| `replay` | `<trace>` (required) · `--out <file>` | generate a standalone Node (CommonJS) replay script for every OUT frame (gaps capped at 500ms); prints to stdout, or writes `--out` + byte count |
 | `demo` | — | record → infer → scenario → chaos against the fixture, verify the golden outcome (always exit 0) |
 
 ### Scenario spec format (JSON)
@@ -124,19 +131,28 @@ Steps: `connect` · `send` · `expect` · `disconnect` · `reconnect` · `waitFo
 | POST | `/api/chaos` | `{trace, url?` \| `"demo":true`, `profile`, `seed?}` | `ChaosResult` (`passes[]`, `findings[]`, `probe`) |
 | POST | `/api/scenarios` | `{dir?` \| `"demo":true`, `url?}` | `ScenariosResult` (`results[]` with per-step ✓/✗) |
 | POST | `/api/diff` | `{a, b}` | `DiffResult` (events added/removed, count deltas, schema drift) |
+| GET | `/api/golden` | — | `{golden: GoldenRecord\|null, traces[]}` — read-only |
+| POST | `/api/golden/promote` | `{trace}` | `{golden: GoldenRecord}` — history entry (does not change lastVerdict) |
+| POST | `/api/golden/check` | `{url?` \| `"demo":true`, `seconds? 1-30}` | `GoldenCheckResult` (`verdict: match\|drift\|no-golden`, G001/G002/G003 findings; fresh session is NOT persisted) |
+| GET | `/api/replay/:name` | — | `{name, filename, script}` — generated standalone Node replay script |
 | GET | `/api/traces` | — | `{traces: TraceSummary[]}` |
 | GET | `/api/traces/:name` | — | full `Trace` JSON |
 | GET | `/api/history` | — | ring buffer (8) of server-run engine ops with full verdicts |
-| GET | `/api/export` | `?format=json\|md` | last verdict as an attachment download |
+| GET | `/api/export` | `?format=json\|md\|csv` | last verdict as an attachment download (CSV = findings table: code,severity,title,test,evidence,fix) |
 | GET | `/api/docs` | — | `{markdown, html}` — this document |
 | * | `/api/*` (unknown) | — | JSON 404 with an endpoint hint |
 
 Long ops are serialized server-side (one engine op at a time, fixture closed after
 each) — the browser never opens a WebSocket itself.
 
+**Persisted artifacts:** traces live under `data/traces/*.json`; the golden baseline
+(v0.2.0) is the one new persisted artifact — `data/golden.json`, written only by
+`golden promote` / `POST /api/golden/promote`. Golden checks record fresh sessions in
+memory and never write traces.
+
 ## UI guide
 
-Tabs: **Dashboard · Trace · Chaos · Scenarios · Diff · History · Docs**.
+Tabs: **Dashboard · Trace · Chaos · Scenarios · Diff · Golden · History · Docs**.
 
 - **Dashboard** — target card (ws URL input + "use bundled demo server" + window length),
   `● Record`, `⌘ Infer schema`, `✓ Check contract`, `▶ Run scenarios`; stat tiles
@@ -149,6 +165,11 @@ Tabs: **Dashboard · Trace · Chaos · Scenarios · Diff · History · Docs**.
 - **Scenarios** — run the pack (bundled or a directory) → per-scenario cards with a
   ✓/✗ checklist per step and timings.
 - **Diff** — two traces → added/removed events, per-event count deltas, schema drift table.
+- **Golden** — four cards: status (baseline trace, promoted-at, short hash, event count + contract
+  tree, or `(no golden promoted yet)`), Promote (trace dropdown → `★ Promote to golden`), Check
+  (Demo / ws:// URL mode + seconds → verdict banner: green ✓ match / red ✗ drift with counts /
+  warning no-golden, plus added/removed lists, drift table and findings), and Replay (trace
+  dropdown → generated Node replay script in a `<pre>` with a `⧉ Copy` button).
 - **History** — the last 8 server ops; click one to inspect its full result JSON.
 - **Docs** — this document, rendered.
 
@@ -162,6 +183,10 @@ Tabs: **Dashboard · Trace · Chaos · Scenarios · Diff · History · Docs**.
 | `chaos --profile all --seed 42` | Chaos tab `⚡ Chaos` |
 | `scenarios --url demo` | Scenarios tab `▶ Run scenarios` |
 | `diff a.json b.json` | Diff tab `⇄ Diff` |
+| `golden promote t.json` | Golden tab `★ Promote to golden` |
+| `golden show --json` | Golden tab status card |
+| `golden check --demo --seconds 3` | Golden tab `✓ Run golden check` |
+| `replay t.json` | Golden tab `⇊ Show replay script` |
 | `demo` | the Dashboard flow pre-wired to the bundled fixture |
 
 Both surfaces call the same engine modules — the UI is a viewer, never a second brain.
@@ -183,6 +208,9 @@ Both surfaces call the same engine modules — the UI is a viewer, never a secon
 | SF001 | high | scenario step failed (expectation mismatch, backlog gap…) | read the failing step — usually a server behavior bug, not a flake |
 | SF002 | high | scenario exceeded its total timeout | shrink steps or raise the step budget deliberately |
 | SF003 | critical | connection refused by the target | wrong URL/port, or the server is down |
+| G001 | critical | a golden-contract event never arrived from the fresh session | restore the event on the server — or re-promote the baseline if removed deliberately |
+| G002 | medium | fresh session emitted an event the golden contract never saw | fold it into the spec + re-promote, or stop emitting it |
+| G003 | high | a shared event's payload shape drifted from the golden contract | align the payload — or version the protocol and re-promote deliberately |
 
 Golden demo outcome (bundled fixture, verified by `demo`): **33 frames (9 out / 22 in /
 2 info)** · **5 contract events** · scenario `reconnect-backlog` **fails with 1 finding**
@@ -199,3 +227,24 @@ probe **ok**.
    into CI against a containerized server and realtime regressions stop shipping.
 4. **Release diffs** — `diff` two traces across releases and see exactly which events,
    payloads and schemas changed.
+5. **Golden baselines** — promote one trace's contract to `data/golden.json`, then every
+   `golden check` re-records a fresh session and diffs it against that baseline (G001/G002/G003)
+   — protocol regressions surface even when you no longer have the original trace handy.
+
+## What's new in v0.2.0
+
+- **Golden baseline** (`src/engine/goldenbase.ts`): `golden promote <trace>` stores the trace's
+  inferred contract as `data/golden.json`; `golden check --url <ws|demo>|--demo [--seconds n]`
+  re-records a fresh session (never persisted) and compares: G001 critical missing events,
+  G002 medium unexpected events, G003 high schema drift (reusing the exact `diff.ts` drift
+  helpers). Exit 1 on drift; `golden show [--json]` prints the baseline.
+- **Replay script export**: `replay <trace> [--out file]` (CLI) and `GET /api/replay/:name`
+  generate a deterministic standalone Node (CommonJS) script that replays every OUT frame in
+  recorded order — real inter-frame pacing capped at 500ms — logs every IN frame as JSON, and
+  needs only your own `ws` install (SocketProof adds no dependency).
+- **HTTP API**: `GET /api/golden`, `POST /api/golden/promote`, `POST /api/golden/check`,
+  `GET /api/replay/:name`, and `/api/export?format=csv` (findings CSV).
+- **Web UI**: new **Golden** tab (status / promote / check / replay cards) and a `⬇ CSV` export
+  button on the Dashboard.
+- History & verdicts now also record `golden-promote` (history-only) and `golden-check`
+  (full verdict, sets lastVerdict like every other op).

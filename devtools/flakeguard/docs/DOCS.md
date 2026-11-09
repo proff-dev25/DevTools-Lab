@@ -89,6 +89,7 @@ Exit codes: **0** ok · **1** gate failed · **2** usage error.
 | `policy show` | — | print the current policy |
 | `policy set` | `--flake-score-threshold` `--min-runs` `--auto-quarantine-score` `--quarantine-days` `--retry-budget` `--max-failing-runs` | update policy fields (validated) |
 | `heatmap` | `--json` | suite × ISO-week grid of flaky/failing counts |
+| `trends` | `--json` | weekly flake buckets (last 8 ISO weeks, zero-filled), top-offender ▁▂▃▄▅▆▇█ sparklines, score regressions (recent 14d vs prior 14d) and a CI-waste estimate |
 | `demo` | — | fresh fixture ingest + golden verification (always exit 0) |
 
 ## HTTP API
@@ -101,11 +102,13 @@ Exit codes: **0** ok · **1** gate failed · **2** usage error.
 | POST | `/api/reset` | — | wipe user ingests, restore fixture-only state |
 | GET | `/api/tests` | — | scored test list (sortable payload) |
 | GET | `/api/heatmap` | — | suite × week grid data |
+| GET | `/api/trends` | — | weekly buckets (last 8 ISO weeks, zero-filled), top-offender per-week series, 14d-vs-prior-14d regressions, waste estimate |
 | GET | `/api/quarantine` | — | quarantine ledger |
 | POST | `/api/quarantine/apply` | — | run auto-quarantine now |
 | GET | `/api/owners` | — | per-owner rollup |
 | GET | `/api/policy` | — | current policy |
 | POST | `/api/policy` | `{...fields}` | update policy (validated) |
+| GET | `/api/gate` | `?max-score=N` (default 50, 0–100) | CI gate verdict `{ok, maxScore, checkedAt, failing[], expiredQuarantines[]}` — mirrors `flakeguard gate`, read-only |
 | GET | `/api/history` | — | recent ingests ring buffer (8) with full snapshots |
 | GET | `/api/export` | `?format=json\|md\|csv` | attachment download (md = flake report, csv = per-test rows) |
 | GET | `/api/docs` | — | `{markdown, html}` — this document |
@@ -113,7 +116,7 @@ Exit codes: **0** ok · **1** gate failed · **2** usage error.
 
 ## UI guide
 
-Tabs: **Dashboard · Heatmap · Quarantine · Owners · Policy · History · Docs**.
+Tabs: **Dashboard · Heatmap · Quarantine · Owners · Trends · Policy · History · Docs**.
 
 - **Dashboard** — ingest card (server-side path input + paste-report textarea + Reset),
   stat tiles (runs, tests, flakes, quarantined, worst score), worst-tests leaderboard
@@ -122,7 +125,14 @@ Tabs: **Dashboard · Heatmap · Quarantine · Owners · Policy · History · Doc
 - **Heatmap** — suite × week grid with intensity-shaded cells.
 - **Quarantine** — active vs expired columns + "Apply policy" button.
 - **Owners** — per-owner cards with their flaky tests (CODEOWNERS routing).
-- **Policy** — form for the six policy fields (GET/POST /api/policy).
+- **Trends** — weekly flake bars (runs / failures / problem tests over the last 8 ISO weeks,
+  zero-filled), top-offender list with ▁▂▃▄▅▆▇█ sparklines of weekly fails, a score-regression
+  table (recent 14 days vs the prior 14 days, flagged when the score jumps ≥ 10 to ≥ 25), four
+  stat cards (waste estimate, regressions, problem tests last week, worst current score) and a
+  CI-waste estimate note.
+- **Policy** — form for the six policy fields (GET/POST /api/policy), plus a **CI gate** card:
+  set a max score (0–100), hit "Run gate" and the verdict of `GET /api/gate?max-score=N` renders
+  inline (green pass, or the failing tests + expired quarantines in red).
 - **History** — past ingests; click to revisit a full snapshot.
 
 ## CLI ⇄ UI parity
@@ -132,10 +142,11 @@ Tabs: **Dashboard · Heatmap · Quarantine · Owners · Policy · History · Doc
 | `ingest <dir>` / paste JSON | Dashboard ingest card (path input / paste textarea) |
 | `score` | Dashboard leaderboard + test timeline drawer |
 | `heatmap` | Heatmap tab |
+| `trends` | Trends tab |
 | `quarantine list` / `apply` | Quarantine board + Apply button |
 | `report --owner @team` | Owners tab |
 | `policy show` / `set` | Policy tab form |
-| `gate --max-score 50` | Dashboard findings + export (gate semantics documented; run the CLI in CI) |
+| `gate --max-score 50` | Policy tab CI gate card (`GET /api/gate`); wire the CLI into CI for the exit code |
 | `demo` | fixture pre-ingested at boot; Reset restores it |
 
 Both surfaces call the same engine modules — the UI is a viewer, never a second brain.
@@ -166,3 +177,17 @@ F002:1, F003:1, F004:2, F005:1, F006:1** · **2 flaky · 1 failing · 4 quaranti
    not in a shared void.
 4. **CI gate** — `gate` fails the pipeline on expiring quarantines or over-budget scores,
    so flake debt is paid down, not accumulated.
+
+## What's new in v0.2.0
+
+- **Trends engine** — a new pure module (`src/engine/trends.ts`) that buckets the store into the
+  last 8 ISO weeks (runs, failures, distinct problem tests, new/resolved vs the adjacent previous
+  week), picks the top 6 offenders by current score with a weekly runs/fails/flips series
+  (sparkline blocks ▁▂▃▄▅▆▇█), detects score regressions (recent 14 days vs the prior 14 days via
+  `computeMetrics` anchored at each window's end; flagged when the score jumps ≥ 10 to ≥ 25 with
+  ≥ 3 counted runs per window) and estimates CI waste (Σ retries × duration + failed durations,
+  rendered like `≈ 4m 12s`). Surfaces: `flakeguard trends [--json]`, `GET /api/trends`, Trends tab.
+- **CI gate via API + UI** — `GET /api/gate?max-score=N` mirrors the CLI gate exactly (default 50,
+  validated 0–100, 400 with an actionable message otherwise; read-only) and the Policy tab gains a
+  gate card that renders the verdict inline.
+- Version 0.2.0.

@@ -3,7 +3,7 @@
  * Pure types + tiny helpers; no I/O here.
  */
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 export const NAME = "socketproof";
 
 // ── Severity ─────────────────────────────────────────────────────────────────
@@ -196,7 +196,8 @@ export interface DiffResult {
 
 /** What the server UI + /api/health surface as "the last thing SocketProof ran". */
 export interface LastVerdict {
-  kind: "record" | "infer" | "check" | "chaos" | "scenarios" | "diff";
+  // v0.2.0 adds "golden-promote" | "golden-check" additively; existing kinds unchanged.
+  kind: "record" | "infer" | "check" | "chaos" | "scenarios" | "diff" | "golden-promote" | "golden-check";
   at: string;
   target: string;
   summary: string;

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { join, resolve } from "node:path";
 import {
   buildRegistry,
+  compareRuns,
   createLedger,
   dryRun,
   fingerprintSource,
@@ -367,6 +368,24 @@ app.post(
   }),
 );
 
+app.get(
+  "/api/compare",
+  h((req, res) => {
+    const a = typeof req.query.a === "string" ? req.query.a.trim() : "";
+    const b = typeof req.query.b === "string" ? req.query.b.trim() : "";
+    if (a === "" || b === "") {
+      throw new BadRequest(`missing compare inputs — pass ?a=<runId>&b=<runId>`);
+    }
+    try {
+      // read-only analysis — no history, no writes; loadLedger throws on
+      // unknown ids and that maps to an actionable 400 below.
+      res.json(compareRuns(a, b, getVersion()));
+    } catch (err) {
+      throw new BadRequest(err instanceof Error ? err.message : String(err));
+    }
+  }),
+);
+
 app.post(
   "/api/reset",
   h((_req, res) => {
@@ -437,7 +456,7 @@ app.use(express.static(UI_DIR));
 app.use("/api", (_req, res) => {
   res.status(404).json({
     error: "not found",
-    hint: "try /api/health, /api/report, /api/plan?def=…, POST /api/dry-run, POST /api/run, /api/runs, /api/runs/:id, POST /api/runs/:id/pause|resume|cancel, POST /api/verify, POST /api/reset, /api/history, /api/export?format=json|md|csv, /api/docs",
+    hint: "try /api/health, /api/report, /api/plan?def=…, POST /api/dry-run, POST /api/run, /api/runs, /api/runs/:id, POST /api/runs/:id/pause|resume|cancel, POST /api/verify, /api/compare?a=<runId>&b=<runId>, POST /api/reset, /api/history, /api/export?format=json|md|csv, /api/docs",
   });
 });
 

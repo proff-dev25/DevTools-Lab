@@ -4,13 +4,17 @@ import { fileURLToPath } from "node:url";
 import { join, resolve } from "node:path";
 import {
   buildContract,
+  checkGolden,
   closeFixture,
   diffTraceFiles,
   FINDING_CATALOG,
   GOLDEN_DEMO,
   listTraces,
+  loadGolden,
   loadTrace,
+  promoteGolden,
   recordSession,
+  replayScript,
   runCheck,
   runChaos,
   runScenarioPack,
@@ -52,6 +56,12 @@ function recordVerdict(v: LastVerdict): void {
   if (history.length > HISTORY_LIMIT) history.pop();
 }
 
+/** History ring entry WITHOUT touching lastVerdict (used by golden-promote, see below). */
+function recordHistoryOnly(v: LastVerdict): void {
+  history.unshift({ id: ++historySeq, at: v.at, kind: v.kind, target: v.target, summary: v.summary, verdict: v });
+  if (history.length > HISTORY_LIMIT) history.pop();
+}
+
 let lastVerdict: LastVerdict | null = null;
 
 // ── engine op serialization ──────────────────────────────────────────────────
@@ -88,6 +98,14 @@ function summaryFor(kind: LastVerdict["kind"], r: unknown): string {
   }
   if (kind === "scenarios") {
     return `${rec.passed ?? 0} passed · ${rec.failed ?? 0} failed scenario(s)`;
+  }
+  if (kind === "golden-promote") {
+    const events = Object.keys((rec.contract as { events?: Record<string, unknown> } | undefined)?.events ?? {}).length;
+    return `golden ← ${rec.traceName ?? "?"} · ${events} event(s) · hash ${String(rec.hash ?? "").slice(0, 12)}`;
+  }
+  if (kind === "golden-check") {
+    const findings = (rec.findings as Array<{ code?: string }>) ?? [];
+    return `${rec.verdict ?? "?"} · ${(rec.eventsAdded as unknown[] | undefined)?.length ?? 0} added · ${(rec.eventsRemoved as unknown[] | undefined)?.length ?? 0} removed · ${(rec.drift as unknown[] | undefined)?.length ?? 0} drift · ${findings.length} finding(s)`;
   }
   const drift = (rec.schemaDrift as unknown[]) ?? [];
   return `${rec.eventsAdded ? (rec.eventsAdded as unknown[]).length : 0} added · ${rec.eventsRemoved ? (rec.eventsRemoved as unknown[]).length : 0} removed · ${drift.length} schema drift(s)`;
@@ -366,6 +384,111 @@ app.post(
   }),
 );
 
+// ── golden baseline (v0.2.0) ─────────────────────────────────────────────────
+// GET /api/golden is a read (outside the queue, records no history).
+app.get(
+  "/api/golden",
+  h((_req, res) => {
+    res.json({ golden: loadGolden(), traces: listTraces() });
+  }),
+);
+
+app.post(
+  "/api/golden/promote",
+  h((req, res) => {
+    const body = (req.body ?? {}) as { trace?: unknown };
+    const trace = typeof body.trace === "string" ? body.trace.trim() : "";
+    if (!trace) {
+      res.status(400).json({ error: "missing \"trace\" — pass a trace name under data/traces or a trace file path" });
+      return;
+    }
+    let record: ReturnType<typeof promoteGolden>;
+    try {
+      record = promoteGolden(trace); // unknown trace → 400 with the thrown (actionable) message
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+      return;
+    }
+    // History semantics (chosen): golden-promote records a history ring entry
+    // but does NOT touch lastVerdict — promoting is bookkeeping over a stored
+    // trace, not a target assertion, so /api/export & CSV keep referring to
+    // the last thing that was actually run (check/chaos/…).
+    const at = new Date().toISOString();
+    recordHistoryOnly({
+      kind: "golden-promote",
+      at,
+      target: record.traceName,
+      summary: summaryFor("golden-promote", record),
+      result: { traceName: record.traceName, hash: record.hash, events: Object.keys(record.contract.events).length },
+    });
+    res.json({ golden: record });
+  }),
+);
+
+// EXACTLY like /api/check: normalizeTarget → validate seconds → enqueue →
+// recordVerdict → closeFixture. A "no-golden" verdict still answers 200 with
+// the verdict field (the UI explains it).
+app.post(
+  "/api/golden/check",
+  h((req, res) => {
+    const body = (req.body ?? {}) as { url?: unknown; demo?: unknown; seconds?: unknown };
+    const target = normalizeTarget(body);
+    if (!target.url && !target.demo) {
+      res.status(400).json({ error: "missing target — pass {\"demo\":true} or {\"url\":\"ws://host:port\"}" });
+      return;
+    }
+    let seconds: number | undefined;
+    if (body.seconds !== undefined) {
+      const n = Number(body.seconds);
+      if (!Number.isInteger(n) || n < 1 || n > 30) {
+        res.status(400).json({ error: "invalid seconds — use an integer between 1 and 30" });
+        return;
+      }
+      seconds = n;
+    }
+    enqueue(async () => {
+      try {
+        const r = await checkGolden({ url: target.url, demo: target.demo, seconds });
+        recordVerdict({
+          kind: "golden-check",
+          at: new Date().toISOString(),
+          target: r.target.url,
+          summary: summaryFor("golden-check", r),
+          findings: r.findings,
+          result: r,
+        });
+        res.json(r);
+      } finally {
+        await closeFixture();
+      }
+    }).catch((err: unknown) => {
+      if (!res.headersSent) res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+    });
+  }),
+);
+
+app.get(
+  "/api/replay/:name",
+  h((req, res) => {
+    const name = req.params.name;
+    if (!name || name.includes("..") || name.includes("/") || name.includes("\\")) {
+      res.status(400).json({ error: "invalid trace name" });
+      return;
+    }
+    let trace: ReturnType<typeof loadTrace>;
+    try {
+      trace = loadTrace(name);
+    } catch (err) {
+      // Unknown/unreadable trace → 400 with the actionable message (unlike
+      // /api/traces/:name which surfaces 500s, replay is a direct user-input
+      // route and the spec wants 400 here).
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+      return;
+    }
+    res.json({ name, filename: "socketproof-replay-" + name + ".js", script: replayScript(trace, name) });
+  }),
+);
+
 app.get(
   "/api/traces",
   h((_req, res) => {
@@ -395,7 +518,7 @@ app.get(
   }),
 );
 
-// Report export — download the last verdict as JSON or Markdown.
+// Report export — download the last verdict as JSON, Markdown or CSV (findings).
 app.get(
   "/api/export",
   h((req, res) => {
@@ -403,11 +526,25 @@ app.get(
       res.status(400).json({ error: "nothing to export yet — run record / check / chaos / scenarios / diff first" });
       return;
     }
-    const format = req.query.format === "md" ? "md" : "json";
+    const format = req.query.format === "md" ? "md" : req.query.format === "csv" ? "csv" : "json";
     if (format === "md") {
       res.set("Content-Type", "text/markdown; charset=utf-8");
       res.set("Content-Disposition", 'attachment; filename="socketproof-verdict.md"');
       res.send(verdictToMarkdown(lastVerdict));
+      return;
+    }
+    if (format === "csv") {
+      // Finding shape (types.ts): { id, code, severity, title, detail, fix? } —
+      // CSV maps "test" → id (the stable per-instance id naming what was tested)
+      // and "evidence" → detail. All cells quoted, inner quotes doubled.
+      const cell = (v: unknown): string => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const rows = ["code,severity,title,test,evidence,fix"];
+      for (const f of lastVerdict.findings ?? []) {
+        rows.push([f.code, f.severity, f.title, f.id, f.detail, f.fix ?? ""].map(cell).join(","));
+      }
+      res.set("Content-Type", "text/csv; charset=utf-8");
+      res.set("Content-Disposition", 'attachment; filename="socketproof-verdict.csv"');
+      res.send(rows.join("\r\n") + "\r\n");
       return;
     }
     res.set("Content-Type", "application/json; charset=utf-8");
@@ -443,7 +580,7 @@ app.use(express.static(UI_DIR));
 app.use("/api", (_req, res) => {
   res.status(404).json({
     error: "not found",
-    hint: "try /api/health, /api/report, POST /api/record, POST /api/infer, POST /api/check, POST /api/chaos, POST /api/scenarios, POST /api/diff, /api/traces, /api/history, /api/export?format=json|md, /api/docs",
+    hint: "try /api/health, /api/report, POST /api/record, POST /api/infer, POST /api/check, POST /api/chaos, POST /api/scenarios, POST /api/diff, POST /api/golden/promote, POST /api/golden/check, /api/golden, /api/traces, /api/replay/:name, /api/history, /api/export?format=json|md|csv, /api/docs",
   });
 });
 

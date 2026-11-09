@@ -1,27 +1,32 @@
 import { Command, CommanderError } from "commander";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import {
   buildTimeline,
   formatEst,
+  formatMs,
   gateLines,
   getVersion,
   manifestTable,
+  oscPlaybook,
+  oscToMarkdown,
   parseScale,
+  parseVolumes,
   rehearse,
   reportToCsv,
   reportToJson,
   reportToMarkdown,
   rollbackTable,
   runGate,
+  sensitivity,
   stepsTable,
   summaryLines,
   timelineBars,
   findingDetails,
   findingsTable,
 } from "../engine/index";
-import type { RehearsalReport } from "../engine/types";
+import type { RehearsalReport, SensitivityResult } from "../engine/index";
 
 class UsageError extends Error {}
 
@@ -85,6 +90,88 @@ function parseMaxLockSec(raw: string | undefined): number {
   return n;
 }
 
+function parseVolumesOption(raw: string | undefined): number[] {
+  try {
+    return parseVolumes(raw); // undefined → default [20, 50, 100]
+  } catch (err) {
+    failUsage(err instanceof Error ? err.message : String(err));
+  }
+}
+
+function parseBudgetSec(raw: string | undefined): number | null {
+  if (raw === undefined) return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0 || n > 3600) {
+    failUsage(`invalid --budget "${raw}" (use a number of seconds between 1 and 3600)`);
+  }
+  return n;
+}
+
+/** Plain fixed-width table for the additive commands (no ANSI in cells). */
+function plainTable(headers: string[], rows: string[][]): string {
+  const widths = headers.map((h, i) => Math.max(h.length, ...rows.map((r) => (r[i] ?? "").length)));
+  const line = (cells: string[]): string =>
+    cells.map((c, i) => `${c}${" ".repeat(Math.max(0, widths[i] - c.length))}`).join("  ");
+  return [line(headers), widths.map((w) => "-".repeat(w)).join("  "), ...rows.map(line)].join("\n");
+}
+
+function printSensitivity(result: SensitivityResult): void {
+  const pcts = result.volumes.map((v) => v.scalePct);
+  const maxPct = pcts[pcts.length - 1] ?? 0;
+  const maxPoint = result.volumes[result.volumes.length - 1];
+  console.log(`MigrationRehearsal sensitivity — ${result.meta.dir}`);
+  console.log(
+    `volumes: ${pcts.map((p) => `${p}%`).join(" ")} · ` +
+      (result.budgetSec !== null
+        ? `budget ${result.budgetSec}s per step (estimated lock windows vs budget)`
+        : "no --budget given (estimated lock windows only)"),
+  );
+  console.log("");
+  console.log("Per-volume summary (all numbers are cost-model estimates)");
+  console.log(
+    plainTable(
+      ["VOLUME", "TOTAL EST. DURATION", "WORST LOCK", "STEPS OVER BUDGET"],
+      result.volumes.map((v) => [
+        `${v.scalePct}%`,
+        formatEst(v.totalDurationMs),
+        formatEst(v.maxLockMs),
+        v.stepsOverBudget.length === 0
+          ? "—"
+          : `${v.stepsOverBudget.length} (${v.stepsOverBudget.map((s) => s.step).join(", ")})`,
+      ]),
+    ),
+  );
+  console.log("");
+  console.log("Per-step estimated lock matrix");
+  console.log(
+    plainTable(
+      ["STEP", "OPS", ...pcts.map((p) => `LOCK @${p}%`), "CLIFF"],
+      result.perStep.map((s) => [
+        s.step,
+        s.ops,
+        ...pcts.map((p) => formatMs(s.lockMsByVolume[String(p)] ?? 0)),
+        s.overBudgetAt === null ? "—" : `${s.overBudgetAt}%`,
+      ]),
+    ),
+  );
+  console.log("");
+  if (result.budgetSec !== null) {
+    console.log(
+      result.cliffPct === null
+        ? `no scaling cliff: no volume up to ${maxPct}% produces an estimated lock window over the ${result.budgetSec}s budget`
+        : `scaling cliff: first volume where an estimated lock window exceeds the budget — ${result.cliffPct} %`,
+    );
+    if (maxPoint) {
+      console.log(
+        `at ${maxPct}%: worst lock ${formatEst(maxPoint.maxLockMs)} · ${maxPoint.stepsOverBudget.length} step(s) over budget · gate would ${maxPoint.gateWouldFail ? "FAIL" : "pass"} (lock budget only)`,
+      );
+    }
+  } else {
+    console.log("cliff: n/a — pass --budget <sec> to locate the scaling cliff");
+  }
+  console.log(result.note);
+}
+
 function printRehearsal(report: RehearsalReport): void {
   for (const line of summaryLines(report)) console.log(line);
   console.log("");
@@ -142,6 +229,9 @@ Examples:
   $ migrationrehearsal gate fixtures/demo-db --max-lock-sec 30
   $ migrationrehearsal gate fixtures/demo-db --max-lock-sec 30 --baseline baseline.json
   $ migrationrehearsal demo
+  $ migrationrehearsal sensitivity fixtures/demo-db --budget 30
+  $ migrationrehearsal sensitivity fixtures/demo-db --volumes "10,25,50,100" --budget 5 --json
+  $ migrationrehearsal osc fixtures/demo-db --out playbook.md
 
 Exit codes:
   0  clean / within budget / demo ran
@@ -228,6 +318,49 @@ program
     const excluded = report.findings.filter((f) => baselineIds.includes(f.id)).length;
     const note = excluded > 0 ? ` (${excluded} finding(s) excluded by baseline)` : "";
     console.log(`worst step is within budget and no critical/high finding survived the baseline${note}`);
+  });
+
+program
+  .command("sensitivity")
+  .description("re-rehearse at several volumes and compare estimated lock windows against a budget — informational, always exit 0")
+  .argument("[dir]", "migrations folder (or a folder containing migrations/ + tables.json)", "fixtures/demo-db")
+  .option("--volumes <list>", "comma-separated volume percentages (1–6 integers, 5–100)", "20,50,100")
+  .option("--budget <sec>", "downtime budget in seconds (1–3600) — enables the scaling-cliff analysis")
+  .option("--json", "print the SensitivityResult JSON instead of tables")
+  .action((dir: string, opts: { volumes?: string; budget?: string; json?: boolean }) => {
+    const volumes = parseVolumesOption(opts.volumes);
+    const budgetSec = parseBudgetSec(opts.budget);
+    const result = sensitivity(resolveRehearsalDir(dir), volumes, budgetSec);
+    if (opts.json) {
+      process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      return;
+    }
+    printSensitivity(result);
+    // exit 0 always — the sweep is informational, the gate is the blocker
+  });
+
+program
+  .command("osc")
+  .description("render the online-migration (OSC) playbook for the risky operations as Markdown on stdout")
+  .argument("[dir]", "migrations folder (or a folder containing migrations/ + tables.json)", "fixtures/demo-db")
+  .option("--out <file>", "write the Markdown playbook to this file instead of stdout")
+  .option("--json", "print the OscResult JSON instead of Markdown")
+  .action((dir: string, opts: { out?: string; json?: boolean }) => {
+    const report = rehearse(resolveRehearsalDir(dir), 1);
+    const osc = oscPlaybook(report);
+    if (opts.json) {
+      process.stdout.write(`${JSON.stringify(osc, null, 2)}\n`);
+      return;
+    }
+    const markdown = oscToMarkdown(osc);
+    if (opts.out) {
+      const target = resolveUserPath(opts.out);
+      writeFileSync(target, markdown, "utf8");
+      const recipeCount = osc.steps.reduce((n, s) => n + s.recipes.length, 0);
+      console.log(`playbook written: ${target} (${osc.steps.length} step(s) · ${recipeCount} recipe(s))`);
+      return;
+    }
+    process.stdout.write(markdown);
   });
 
 program

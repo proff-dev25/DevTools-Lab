@@ -491,3 +491,9 @@ pre.code {
 /* ── export buttons in toolbar ─────────────────────────────── */
 .toolbar .btn { margin-left: 6px; }
 .toolbar .btn-group { display: flex; flex-wrap: wrap; }
+
+/* ── trends + CI gate (v0.2.0) ─────────────────────────────── */
+.spark { font-family: var(--mono); font-size: 14px; letter-spacing: 2px; color: var(--accent); }
+.gate-ok { color: var(--pass); font-weight: 700; margin-top: 12px; }
+.gate-bad { color: var(--critical); font-weight: 700; margin-top: 12px; }
+#gate-result .matrix { margin-top: 8px; }

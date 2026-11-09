@@ -1,0 +1,132 @@
+{
+  "traceName": "trace-2026-11-09T12-26-48-151Z-31489.json",
+  "url": "ws://127.0.0.1:36467",
+  "demo": true,
+  "promotedAt": "2026-11-09T13:38:21.035Z",
+  "hash": "3179f2aac5c332bab23340309b8fc597b93dd072ab179c735b644e8b436ff985",
+  "contract": {
+    "events": {
+      "join": {
+        "count": 4,
+        "schema": {
+          "type": "object",
+          "keys": {
+            "room": {
+              "type": "string"
+            },
+            "user": {
+              "type": "string"
+            },
+            "since": {
+              "type": "number",
+              "nullable": true
+            }
+          }
+        },
+        "ack": {
+          "seen": 4,
+          "timeouts": 0
+        }
+      },
+      "__ack": {
+        "count": 9,
+        "schema": {
+          "type": "object",
+          "keys": {
+            "ackId": {
+              "type": "string"
+            },
+            "ok": {
+              "type": "boolean"
+            }
+          }
+        },
+        "ack": {
+          "seen": 0,
+          "timeouts": 0
+        }
+      },
+      "joined": {
+        "count": 4,
+        "schema": {
+          "type": "object",
+          "keys": {
+            "room": {
+              "type": "string"
+            },
+            "user": {
+              "type": "string"
+            }
+          }
+        },
+        "ack": {
+          "seen": 0,
+          "timeouts": 0
+        }
+      },
+      "message": {
+        "count": 10,
+        "schema": {
+          "type": "object",
+          "keys": {
+            "room": {
+              "type": "string"
+            },
+            "user": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "seq": {
+              "type": "number",
+              "nullable": true
+            }
+          }
+        },
+        "ack": {
+          "seen": 5,
+          "timeouts": 0
+        }
+      },
+      "backlog": {
+        "count": 4,
+        "schema": {
+          "type": "object",
+          "keys": {
+            "room": {
+              "type": "string"
+            },
+            "messages": {
+              "type": "array",
+              "item": {
+                "type": "object",
+                "keys": {
+                  "seq": {
+                    "type": "number"
+                  },
+                  "user": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ack": {
+          "seen": 0,
+          "timeouts": 0
+        }
+      }
+    },
+    "raw": {
+      "count": 0,
+      "schema": {
+        "type": "unknown"
+      }
+    }
+  }
+}

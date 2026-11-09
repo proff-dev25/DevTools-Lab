@@ -21,6 +21,10 @@ export {
 export { loadManifest, discoverSteps, resolveTarget, parseSql, recognizeStatement, stripComments } from "./parse";
 export { estimateStatement, typeWidth, formatMs, formatEst, formatRows, formatBytes, BIG_TABLE_ROWS } from "./costs";
 export { evaluateStep, sortFindings } from "./rules";
+export { parseVolumes, sensitivity, DEFAULT_VOLUMES } from "./sensitivity";
+export type { VolumePoint, StepSensitivity, SensitivityResult } from "./sensitivity";
+export { oscPlaybook, oscToMarkdown, OSC_DISCLAIMER } from "./osc";
+export type { OscRecipe, OscStep, OscResult } from "./osc";
 export type {
   Severity,
   TableStat,

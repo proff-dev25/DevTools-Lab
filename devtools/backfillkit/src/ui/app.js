@@ -1,5 +1,5 @@
 /* BackfillKit UI — vanilla SPA. No build step, no CDNs, no dependencies.
- * Tabs: Dashboard | Run | Runs | Verify | History | Docs.
+ * Tabs: Dashboard | Run | Runs | Verify | Compare | History | Docs.
  * Tab data is lazy-loaded on first open and cached in memory.
  * The Run tab polls /api/runs/:id every second while a run is active.
  */
@@ -38,9 +38,12 @@
     selectedRunId: null,
     runDetail: null,
     verifyReport: null,
+    compareResult: null,
+    compareA: null,
+    compareB: null,
     history: null,
     docs: null,
-    loaded: { dashboard: false, run: false, runs: false, verify: false, history: false, docs: false },
+    loaded: { dashboard: false, run: false, runs: false, verify: false, compare: false, history: false, docs: false },
     dryRunBusy: false,
   };
 
@@ -50,6 +53,7 @@
     run: $("#pane-run"),
     runs: $("#pane-runs"),
     verify: $("#pane-verify"),
+    compare: $("#pane-compare"),
     history: $("#pane-history"),
     docs: $("#pane-docs"),
   };
@@ -848,6 +852,133 @@
     }
   }
 
+  // ── Compare tab ─────────────────────────────────────────────
+  function fmtDelta(v, digits) {
+    if (v === null || v === undefined) return "—";
+    const s = digits ? Number(v).toFixed(digits) : String(v);
+    return Number(v) > 0 ? "+" + s : s;
+  }
+
+  function renderCompare() {
+    const runs = state.runs;
+    const optHtml = (selectedId, fallbackId) =>
+      runs
+        .map((r) => {
+          const selected = selectedId ? selectedId === r.runId : r.runId === fallbackId;
+          return (
+            '<option value="' + esc(r.runId) + '"' + (selected ? " selected" : "") + ">" +
+            esc(r.runId + " · " + r.defName + " · " + r.status) + "</option>"
+          );
+        })
+        .join("");
+    const fallbackA = runs.length ? runs[0].runId : "";
+    const fallbackB = runs.length > 1 ? runs[1].runId : fallbackA;
+    const optionsA = optHtml(state.compareA, fallbackA);
+    const optionsB = optHtml(state.compareB, fallbackB);
+
+    let resultHtml =
+      '<div class="card"><div class="subtle">Pick two runs and press Compare — side-by-side ledger stats, sample-derived throughput, B − A deltas and the doneBatchIds set diff. Read-only: compares the two ledger files, no history entries.</div></div>';
+    if (state.compareResult) {
+      const r = state.compareResult;
+      const d = r.deltas;
+      const bs = r.batchSet;
+      const rows = [
+        ["Rows done", fmtInt(r.a.rowsDone), fmtInt(r.b.rowsDone), fmtDelta(d.rowsDone)],
+        ["Batches done", r.a.batchesDone + "/" + r.a.totalBatches, r.b.batchesDone + "/" + r.b.totalBatches, fmtDelta(d.batchesDone)],
+        ["Errors", String(r.a.errors), String(r.b.errors), fmtDelta(d.errors)],
+        ["Skipped-completed", String(r.a.skippedCompleted), String(r.b.skippedCompleted), fmtDelta(d.skippedCompleted)],
+        [
+          "Duration (s)",
+          r.a.durationSec === null ? "—" : r.a.durationSec.toFixed(2),
+          r.b.durationSec === null ? "—" : r.b.durationSec.toFixed(2),
+          fmtDelta(d.durationSec, 2),
+        ],
+        [
+          "Avg throughput (rows/s)",
+          r.a.avgThroughputRowsPerSec === null ? "—" : r.a.avgThroughputRowsPerSec.toFixed(1),
+          r.b.avgThroughputRowsPerSec === null ? "—" : r.b.avgThroughputRowsPerSec.toFixed(1),
+          fmtDelta(d.avgThroughputRowsPerSec, 1),
+        ],
+        [
+          "Peak throughput (rows/s)",
+          r.a.peakThroughputRowsPerSec === null ? "—" : r.a.peakThroughputRowsPerSec.toFixed(1),
+          r.b.peakThroughputRowsPerSec === null ? "—" : r.b.peakThroughputRowsPerSec.toFixed(1),
+          "—",
+        ],
+        ["Progress", r.a.progressPct + "%", r.b.progressPct + "%", fmtDelta(r.b.progressPct - r.a.progressPct)],
+      ];
+      const trs = rows
+        .map(
+          (row) =>
+            "<tr><td>" + esc(row[0]) + '</td><td class="mono">' + esc(row[1]) + '</td><td class="mono">' + esc(row[2]) +
+            '</td><td class="mono">' + esc(row[3]) + "</td></tr>",
+        )
+        .join("");
+      resultHtml =
+        '<div class="card">' +
+        '<h3 class="card-title">Side-by-side — <span class="subtle">A = ' + esc(r.a.runId) + " · B = " + esc(r.b.runId) + " · Δ = B − A</span></h3>" +
+        '<div class="scroll-x"><table class="matrix">' +
+        "<thead><tr><th>METRIC</th><th>A</th><th>B</th><th>Δ</th></tr></thead>" +
+        "<tbody>" + trs + "</tbody>" +
+        "</table></div>" +
+        '<div class="subtle" style="margin-top:8px">same def: ' + (r.sameDef ? "yes" : "no") + " · same source: " + (r.sameSource ? "yes" : "no") +
+        " — " + esc(r.note) + "</div>" +
+        "</div>" +
+        '<div class="card"><h3 class="card-title">Batch sets (doneBatchIds)</h3>' +
+        '<div class="stats">' +
+        statCard("total", "Shared", fmtInt(bs.shared)) +
+        statCard("batches", "Only in A", fmtInt(bs.onlyInA)) +
+        statCard("eta", "Only in B", fmtInt(bs.onlyInB)) +
+        statCard(bs.onlyInA + bs.onlyInB > 0 ? "errors" : "eta", "Set difference", fmtInt(bs.onlyInA + bs.onlyInB)) +
+        "</div>" +
+        '<div class="subtle">sample only-in-A: ' + esc(bs.sampleOnlyInA.join(", ") || "(none)") +
+        " · sample only-in-B: " + esc(bs.sampleOnlyInB.join(", ") || "(none)") + " — ids capped at 8</div>" +
+        "</div>";
+    }
+
+    panes.compare.innerHTML =
+      '<div class="toolbar">' +
+      "<div>" +
+      '<h2 class="h-title">Compare</h2>' +
+      '<div class="subtle">two run ledgers side by side — throughput from stats.samples, batch sets from doneBatchIds (read-only)</div>' +
+      "</div>" +
+      '<button class="btn ghost" id="compare-refresh" type="button">↻ Refresh</button>' +
+      "</div>" +
+      '<div class="card"><div class="target-row">' +
+      '<select id="compare-select-a" class="tl-select" style="flex:1 1 300px" aria-label="Run A">' + (optionsA || '<option>no runs yet</option>') + "</select>" +
+      '<select id="compare-select-b" class="tl-select" style="flex:1 1 300px" aria-label="Run B">' + (optionsB || '<option>no runs yet</option>') + "</select>" +
+      '<button class="btn" id="compare-btn" type="button"' + (runs.length ? "" : " disabled") + ">Compare</button>" +
+      "</div></div>" +
+      resultHtml;
+
+    const refresh = $("#compare-refresh");
+    if (refresh) refresh.addEventListener("click", async () => { await loadRuns(); renderCompare(); toast("runs refreshed", "ok"); });
+    const btn = $("#compare-btn");
+    const selA = $("#compare-select-a");
+    const selB = $("#compare-select-b");
+    if (btn && selA && selB && runs.length) {
+      btn.addEventListener("click", async () => {
+        const a = selA.value;
+        const b = selB.value;
+        if (!a || !b) return;
+        state.compareA = a;
+        state.compareB = b;
+        btn.disabled = true;
+        btn.textContent = "comparing…";
+        try {
+          state.compareResult = await api("/api/compare?a=" + encodeURIComponent(a) + "&b=" + encodeURIComponent(b));
+          renderCompare();
+          showError(false);
+        } catch (err) {
+          toast("compare failed: " + (err && err.message ? err.message : "?"), "err");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Compare";
+        }
+      });
+    }
+  }
+
   // ── History tab ─────────────────────────────────────────────
   function renderHistory() {
     const entries = (state.history && state.history.entries) || [];
@@ -942,6 +1073,13 @@
       await loadRuns();
       renderVerify();
       state.loaded.verify = true;
+      return;
+    }
+    if (tab === "compare") {
+      pane.innerHTML = SKELETON_LIST;
+      await loadRuns();
+      renderCompare();
+      state.loaded.compare = true;
       return;
     }
     if (tab === "history") {

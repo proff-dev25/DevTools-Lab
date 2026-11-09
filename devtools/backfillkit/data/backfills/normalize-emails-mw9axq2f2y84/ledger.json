@@ -1,0 +1,55 @@
+{
+  "runId": "normalize-emails-mw9axq2f2y84",
+  "defName": "normalize-emails",
+  "defPath": "fixtures/demo-dataset/backfills/normalize-emails.backfill.json",
+  "transform": "normalize-email",
+  "source": "fixtures/demo-dataset/users.jsonl",
+  "output": "data/out/normalize-emails/users.jsonl",
+  "batchKey": "id",
+  "batchSize": 250,
+  "totalBatches": 16,
+  "sourceRows": 4000,
+  "throttleRowsPerSec": 2000,
+  "sourceHash": "fcbfc8b53fe2696918e9759ecba13d5ec63b796c5d84272d5ad24934795dcb87",
+  "status": "paused",
+  "doneBatchIds": [
+    "0",
+    "1",
+    "2",
+    "3",
+    "4"
+  ],
+  "failedBatches": {},
+  "skippedCompleted": 0,
+  "stopAfterBatches": 5,
+  "stats": {
+    "rowsDone": 1250,
+    "errors": 0,
+    "startedAt": "2026-11-09T13:33:30.040Z",
+    "updatedAt": "2026-11-09T13:33:30.671Z",
+    "samples": [
+      {
+        "t": 0,
+        "rowsDone": 250
+      },
+      {
+        "t": 127,
+        "rowsDone": 500
+      },
+      {
+        "t": 251,
+        "rowsDone": 750
+      },
+      {
+        "t": 376,
+        "rowsDone": 1000
+      },
+      {
+        "t": 502,
+        "rowsDone": 1250
+      }
+    ],
+    "endedAt": "2026-11-09T13:33:30.671Z"
+  },
+  "message": "paused after 5 batches (stop-after-batches 5 — crash simulation)"
+}

@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ledgerView } from "./runner";
+import type { CompareResult } from "./compare";
 import type { DryRunResult, Finding, Ledger, PlanResult, RegistryReport, RunSummary, Severity, VerifyReport } from "./types";
 
 // PATH RULE: the package root is anchored to this module's URL — never process.cwd().
@@ -193,6 +194,45 @@ export function verifyLines(r: VerifyReport): string[] {
     out.push(findingsTable(r.findings).join("\n"));
   }
   return out;
+}
+
+// ── compare ──────────────────────────────────────────────────────────────────
+
+export function compareLines(r: CompareResult): string[] {
+  const fmtDur = (s: number | null): string => (s === null ? "—" : `${s.toFixed(2)}s`);
+  const fmtRate = (v: number | null): string => (v === null ? "—" : `${v.toFixed(1)} rows/s`);
+  const rows: string[][] = [
+    ["def", r.a.defName, r.b.defName],
+    ["transform", r.a.transform, r.b.transform],
+    ["source", r.a.source, r.b.source],
+    ["status", paint(STATUS_COLORS[r.a.status] ?? "", r.a.status), paint(STATUS_COLORS[r.b.status] ?? "", r.b.status)],
+    ["progress", `${r.a.progressPct}%`, `${r.b.progressPct}%`],
+    ["rows done", String(r.a.rowsDone), String(r.b.rowsDone)],
+    ["batches done/total", `${r.a.batchesDone}/${r.a.totalBatches}`, `${r.b.batchesDone}/${r.b.totalBatches}`],
+    ["failed batches", String(r.a.failedBatchCount), String(r.b.failedBatchCount)],
+    ["errors", String(r.a.errors), String(r.b.errors)],
+    ["skipped-completed", String(r.a.skippedCompleted), String(r.b.skippedCompleted)],
+    ["duration", fmtDur(r.a.durationSec), fmtDur(r.b.durationSec)],
+    ["avg throughput", fmtRate(r.a.avgThroughputRowsPerSec), fmtRate(r.b.avgThroughputRowsPerSec)],
+    ["peak throughput", fmtRate(r.a.peakThroughputRowsPerSec), fmtRate(r.b.peakThroughputRowsPerSec)],
+  ];
+  const sign = (n: number): string => (n > 0 ? `+${n}` : String(n));
+  const dd = r.deltas;
+  return [
+    `${paint(BOLD, "BackfillKit compare")} v${r.meta.version} — ${r.a.runId} (A) vs ${r.b.runId} (B)`,
+    `same def: ${r.sameDef ? "yes" : "no"} · same source: ${r.sameSource ? "yes" : "no"}`,
+    "",
+    ...table(["METRIC", "A", "B"], rows),
+    "",
+    `deltas (B − A): rows ${sign(dd.rowsDone)} · batches ${sign(dd.batchesDone)} · errors ${sign(dd.errors)}` +
+      ` · skipped-completed ${sign(dd.skippedCompleted)}` +
+      ` · duration ${dd.durationSec === null ? "—" : sign(dd.durationSec) + "s"}` +
+      ` · avg throughput ${dd.avgThroughputRowsPerSec === null ? "—" : sign(dd.avgThroughputRowsPerSec) + " rows/s"}`,
+    `batch sets: shared ${r.batchSet.shared} · only-in-A ${r.batchSet.onlyInA} · only-in-B ${r.batchSet.onlyInB}` +
+      (r.batchSet.onlyInA > 0 ? ` (sample: ${r.batchSet.sampleOnlyInA.join(", ")})` : "") +
+      (r.batchSet.onlyInB > 0 ? ` (sample: ${r.batchSet.sampleOnlyInB.join(", ")})` : ""),
+    `note: ${r.note}`,
+  ];
 }
 
 // ── markdown export ──────────────────────────────────────────────────────────

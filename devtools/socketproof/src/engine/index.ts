@@ -10,6 +10,8 @@ export * from "./schema";
 export * from "./contract";
 export * from "./catalog";
 export * from "./golden";
+export * from "./goldenbase";
+export * from "./replay";
 export * from "./recorder";
 export * from "./check";
 export * from "./chaos";

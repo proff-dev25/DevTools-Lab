@@ -9,9 +9,11 @@ import {
   applyQuarantine,
   buildCurrentSnapshot,
   buildSnapshot,
+  buildTrends,
   ensureFixtureState,
   ingestPaths,
   loadAll,
+  sparkline,
 } from "../engine/index";
 import {
   findingsTable,
@@ -25,7 +27,7 @@ import {
   summaryLines,
 } from "../engine/reporter";
 import { POLICY_SPECS, validatePolicyFields } from "../engine/policy";
-import { loadQuarantine, saveCodeownersText, savePolicy, saveQuarantine, saveState } from "../engine/store";
+import { loadQuarantine, loadRuns, saveCodeownersText, savePolicy, saveQuarantine, saveState } from "../engine/store";
 import { isExpiredEntry, isActiveEntry } from "../engine/rules";
 import type { FlakeSnapshot, Policy, QuarantineEntry } from "../engine/types";
 
@@ -127,6 +129,7 @@ Examples:
   $ flakeguard gate --max-score 50                 # exit 1 when CI should burn
   $ flakeguard policy show                         # the 6 policy knobs
   $ flakeguard heatmap                             # suite × week flake grid
+  $ flakeguard trends                              # weekly flake trend + regressions + waste estimate
   $ flakeguard demo                                # ingest the bundled fixture, verify golden counts
 
 Exit codes:
@@ -417,6 +420,86 @@ program
     console.log(snapshot.heatmap.note);
     console.log("");
     console.log(heatmapText(snapshot.heatmap).join("\n"));
+  });
+
+// ── trends (v0.2) ────────────────────────────────────────────────────────────
+
+/** Padded-string table (plain text, no ANSI — matches the reporter's table style). */
+function padTable(headers: string[], rows: string[][]): string[] {
+  const widths = headers.map((h, i) => Math.max(h.length, ...rows.map((r) => r[i]?.length ?? 0)));
+  const line = (cells: string[]): string =>
+    cells.map((c, i) => `${c}${" ".repeat(Math.max(0, widths[i] - c.length))}`).join("  ");
+  return [line(headers), widths.map((w) => "-".repeat(w)).join("  "), ...rows.map(line)];
+}
+
+function trunc58(s: string): string {
+  return s.length <= 58 ? s : `${s.slice(0, 57)}…`;
+}
+
+program
+  .command("trends")
+  .description("weekly flake buckets, top-offender sparklines, score regressions and a waste estimate")
+  .option("--json", "print the TrendsResult as JSON")
+  .action((opts: { json?: boolean }) => {
+    const snapshot = currentSnapshot();
+    const runs = loadRuns(DATA_DIR);
+    const trends = buildTrends(runs, snapshot.tests, new Date());
+    if (opts.json) {
+      process.stdout.write(`${JSON.stringify(trends, null, 2)}\n`);
+      return;
+    }
+    console.log(`${paintBold("FlakeGuard")} v${VERSION} — trends (store: ${DATA_DIR})`);
+    console.log("");
+    console.log("Weekly flake (last 8 ISO weeks, zero-filled)");
+    console.log(
+      padTable(
+        ["WEEK", "RUNS", "FAILURES", "PROBLEM", "NEW", "RESOLVED"],
+        trends.weeks.map((w) => [
+          w.week,
+          String(w.runs),
+          String(w.failures),
+          String(w.problemTests),
+          String(w.newProblemTests),
+          String(w.resolvedProblemTests),
+        ]),
+      ).join("\n"),
+    );
+    console.log("");
+    console.log("Top offenders (▁▂▃▄▅▆▇█ = weekly fails)");
+    console.log(
+      trends.topOffenders.length === 0
+        ? "  (no tests tracked — ingest a report first)"
+        : padTable(
+            ["SPARK", "SCORE", "STATE", "TEST", "OWNER"],
+            trends.topOffenders.map((o) => [
+              sparkline(o.series.map((s) => s.fails)),
+              String(o.score),
+              o.state,
+              trunc58(o.testKey),
+              o.owner ?? "(unmapped)",
+            ]),
+          ).join("\n"),
+    );
+    console.log("");
+    console.log("Regressions (recent 14d vs prior 14d, score)");
+    console.log(
+      trends.regressions.length === 0
+        ? "  (none)"
+        : padTable(
+            ["TEST", "OWNER", "PRIOR", "RECENT", "DELTA", "RUNS"],
+            trends.regressions.map((r) => [
+              trunc58(r.testKey),
+              r.owner ?? "(unmapped)",
+              String(r.priorScore),
+              String(r.recentScore),
+              `+${r.delta}`,
+              `${r.runsRecent}/${r.runsPrior}`,
+            ]),
+          ).join("\n"),
+    );
+    console.log("");
+    console.log(`Waste estimate: ${trends.waste.human} — ${trends.waste.note}`);
+    console.log(`  ${trends.note}`);
   });
 
 // ── demo ─────────────────────────────────────────────────────────────────────

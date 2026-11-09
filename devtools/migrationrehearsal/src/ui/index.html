@@ -11,7 +11,7 @@
     <div class="brand">
       <span class="brand-dot" aria-hidden="true"></span>
       <span class="brand-name">MigrationRehearsal</span>
-      <span class="badge" id="version-badge">v0.1.0</span>
+      <span class="badge" id="version-badge">v0.2.0</span>
       <span class="badge badge-static" title="Static rehearsal simulator — no database is ever contacted">static · estimated</span>
     </div>
     <nav class="tabs" id="tabs" role="tablist" aria-label="MigrationRehearsal tabs">
@@ -19,6 +19,7 @@
       <button class="tab" data-tab="timeline" role="tab" type="button">Timeline</button>
       <button class="tab" data-tab="risks" role="tab" type="button">Risks</button>
       <button class="tab" data-tab="gate" role="tab" type="button">Gate</button>
+      <button class="tab" data-tab="sensitivity" role="tab" type="button">Sensitivity</button>
       <button class="tab" data-tab="history" role="tab" type="button">History</button>
       <button class="tab" data-tab="docs" role="tab" type="button">Docs</button>
     </nav>
@@ -97,6 +98,10 @@
       <div id="gate-body"><div class="empty">Run the gate to see the verdict.</div></div>
     </section>
 
+    <section id="pane-sensitivity" class="pane hidden" role="tabpanel">
+      <div id="sensitivity-body"><div class="skeleton card-skel"></div><div class="skeleton card-skel"></div></div>
+    </section>
+
     <section id="pane-history" class="pane hidden" role="tabpanel">
       <div class="toolbar">
         <div>
@@ -113,7 +118,7 @@
     </section>
   </main>
 
-  <footer class="site-footer">MigrationRehearsal v0.1.0 · MIT · Built by Anik Paul · CLI ⇄ UI parity · every duration/lock number is an estimate</footer>
+  <footer class="site-footer">MigrationRehearsal v0.2.0 · MIT · Built by Anik Paul · CLI ⇄ UI parity · every duration/lock number is an estimate</footer>
 
   <div id="toast-root" class="toast-root" aria-live="polite"></div>
 

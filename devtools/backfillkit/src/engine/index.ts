@@ -15,3 +15,4 @@ export * from "./runner";
 export * from "./verifier";
 export * from "./registry";
 export * from "./reporter";
+export * from "./compare";

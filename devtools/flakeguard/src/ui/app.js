@@ -1,5 +1,5 @@
 /* FlakeGuard UI — vanilla SPA. No build step, no CDNs, no dependencies.
- * Tabs: Dashboard | Heatmap | Quarantine | Owners | Policy | History | Docs.
+ * Tabs: Dashboard | Heatmap | Quarantine | Owners | Trends | Policy | History | Docs.
  * Tab data is lazy-loaded on first open and cached in memory; ingest/reset
  * invalidates the caches. Every API call carries the XTransformPort marker.
  */
@@ -13,7 +13,7 @@
       return r.json();
     });
 
-  const TABS = ["dashboard", "heatmap", "quarantine", "owners", "policy", "history", "docs"];
+  const TABS = ["dashboard", "heatmap", "quarantine", "owners", "trends", "policy", "history", "docs"];
   const STATE_LABEL = { quarantined: "quarantined", failing: "failing", flaky: "flaky", stable: "stable" };
   const SORT_DEFAULT_DIR = { score: -1, runs: -1, flips: -1, testKey: 1, state: 1 };
 
@@ -21,13 +21,14 @@
     report: null,
     heatmap: null,
     quarantine: null,
+    trends: null,
     policy: null,
     history: null,
     docs: null,
     sortKey: "score",
     sortDir: -1,
     drawerKey: null,
-    loaded: { dashboard: false, heatmap: false, quarantine: false, owners: false, policy: false, history: false, docs: false },
+    loaded: { dashboard: false, heatmap: false, quarantine: false, owners: false, trends: false, policy: false, history: false, docs: false },
   };
 
   const $ = (sel) => document.querySelector(sel);
@@ -36,6 +37,7 @@
     heatmap: $("#pane-heatmap"),
     quarantine: $("#pane-quarantine"),
     owners: $("#pane-owners"),
+    trends: $("#pane-trends"),
     policy: $("#pane-policy"),
     history: $("#pane-history"),
     docs: $("#pane-docs"),
@@ -598,6 +600,110 @@
       '<div class="owner-cards">' + (cards || '<div class="empty">no owners — load a CODEOWNERS file via CLI `ingest --codeowners`</div>') + "</div>";
   }
 
+  // ── Trends (v0.2) ───────────────────────────────────────────
+  const SPARK_BLOCKS = "▁▂▃▄▅▆▇█";
+
+  function sparkline(values) {
+    const max = values.reduce((m, v) => Math.max(m, v), 0);
+    return values.map((v) => SPARK_BLOCKS[max > 0 ? Math.round((v / max) * (SPARK_BLOCKS.length - 1)) : 0]).join("");
+  }
+
+  // Same cell-shading pattern as the heatmap: violet → orange → red intensity.
+  function trendRow(label, values, title) {
+    const max = values.reduce((m, v) => Math.max(m, v), 0);
+    const cells = values
+      .map((n) => {
+        if (n <= 0) return '<td><div class="heat-cell zero">·</div></td>';
+        const ratio = n / max;
+        const alpha = (0.15 + ratio * 0.75).toFixed(2);
+        const color = ratio >= 0.67 ? "239, 68, 68" : ratio >= 0.34 ? "249, 115, 22" : "167, 139, 250";
+        return '<td><div class="heat-cell" style="background:rgba(' + color + "," + alpha + ')" title="' + esc(title) + " · " + n + '">' + n + "</div></td>";
+      })
+      .join("");
+    return '<tr><td class="suite">' + esc(label) + "</td>" + cells + "</tr>";
+  }
+
+  function renderTrends(t) {
+    const weeks = t.weeks || [];
+    const lastWeek = weeks.length ? weeks[weeks.length - 1] : null;
+    const worstScore = t.topOffenders.length ? t.topOffenders[0].score : 0;
+    const weekHead = weeks.map((w) => "<th>" + esc(w.week) + "</th>").join("");
+    const offenderRows = t.topOffenders
+      .map((o) => {
+        const scoreCls = o.score >= 60 ? "score-hot" : o.score >= 25 ? "score-warm" : "";
+        return (
+          "<tr>" +
+          '<td class="key" title="' + esc(o.testKey) + '">' + esc(o.testKey) + "</td>" +
+          '<td class="mono">' + (o.owner ? esc(o.owner) : '<span class="subtle">(unmapped)</span>') + "</td>" +
+          '<td class="num ' + scoreCls + '">' + o.score + "</td>" +
+          "<td>" + stateChip(o.state) + "</td>" +
+          '<td class="spark" title="weekly fails, oldest → current week">' + sparkline(o.series.map((s) => s.fails)) + "</td>" +
+          "</tr>"
+        );
+      })
+      .join("");
+    const regRows = t.regressions
+      .map(
+        (r) =>
+          "<tr>" +
+          '<td class="key" title="' + esc(r.testKey) + '">' + esc(r.testKey) + "</td>" +
+          '<td class="mono">' + (r.owner ? esc(r.owner) : '<span class="subtle">(unmapped)</span>') + "</td>" +
+          '<td class="num">' + r.priorScore + " → " + r.recentScore + "</td>" +
+          '<td class="num score-hot">+' + r.delta + "</td>" +
+          '<td class="num">' + r.runsRecent + "/" + r.runsPrior + "</td>" +
+          "</tr>",
+      )
+      .join("");
+    panes.trends.innerHTML =
+      '<div class="toolbar"><div>' +
+      '<h2 class="h-title">Trends — weekly flake, regressions &amp; waste</h2>' +
+      '<div class="subtle">' + weeks.length + " ISO weeks · snapshot " + esc(shortTime(t.meta.generatedAt)) + "</div></div>" +
+      '<div class="btn-group">' + exportButtonsHtml() + "</div></div>" +
+      '<div class="stats">' +
+      statCard("worst", "Waste estimate", t.waste.human) +
+      statCard("failing", "Regressions", t.regressions.length) +
+      statCard("flaky", "Problem tests last week", lastWeek ? lastWeek.problemTests : 0) +
+      statCard("total", "Worst current score", worstScore) +
+      "</div>" +
+      '<div class="card"><h3 class="card-title">Weekly flake — runs · failures · problem tests (last 8 ISO weeks, zero-filled)</h3>' +
+      '<div class="scroll-x"><table class="heat-grid"><thead><tr><th>METRIC</th>' + weekHead + "</tr></thead><tbody>" +
+      trendRow("runs", weeks.map((w) => w.runs), "runs ingested") +
+      trendRow("failures", weeks.map((w) => w.failures), "failed test results") +
+      trendRow("problem tests", weeks.map((w) => w.problemTests), "distinct tests with ≥1 failed run") +
+      "</tbody></table></div></div>" +
+      '<div class="card" style="margin-top:16px"><h3 class="card-title">Top offenders — worst current score · ▁▂▃▄▅▆▇█ = weekly fails</h3>' +
+      (offenderRows
+        ? '<div class="scroll-x"><table class="matrix"><thead><tr><th>TEST</th><th>OWNER</th><th>SCORE</th><th>STATE</th><th>WEEKLY FAILS</th></tr></thead><tbody>' + offenderRows + "</tbody></table></div>"
+        : '<div class="empty">no tests tracked yet — ingest a report on the Dashboard</div>') +
+      "</div>" +
+      '<div class="card" style="margin-top:16px"><h3 class="card-title">Regressions — score jumped ≥ 10 to ≥ 25 (recent 14d vs prior 14d)</h3>' +
+      (regRows
+        ? '<div class="scroll-x"><table class="matrix"><thead><tr><th>TEST</th><th>OWNER</th><th>SCORE</th><th>+Δ</th><th>RUNS (recent/prior)</th></tr></thead><tbody>' + regRows + "</tbody></table></div>"
+        : '<div class="empty">(no regressions)</div>') +
+      "</div>" +
+      '<div class="subtle" style="margin-top:14px">' + esc(t.note) + " · " + esc(t.waste.note) + "</div>";
+    bindExportButtons();
+  }
+
+  async function loadTrends() {
+    const pane = panes.trends;
+    if (state.trends) {
+      renderTrends(state.trends);
+      state.loaded.trends = true;
+      return;
+    }
+    pane.innerHTML = SKELETON_DASH;
+    try {
+      state.trends = await api("/api/trends");
+      renderTrends(state.trends);
+      state.loaded.trends = true;
+      showError(false);
+    } catch (err) {
+      pane.innerHTML = '<div class="empty">Could not load trends.</div>';
+      showError(true);
+    }
+  }
+
   // ── Policy ──────────────────────────────────────────────────
   const POLICY_FIELDS = [
     { key: "flakeScoreThreshold", label: "flakeScoreThreshold", hint: "score ≥ this marks a test flaky (0-100)" },
@@ -624,7 +730,19 @@
       '<div class="target-row" style="margin-top:14px">' +
       '<button class="btn" id="policy-save" type="button">Save policy</button>' +
       '<span id="policy-status" class="subtle" role="status"></span>' +
-      "</div></div>";
+      "</div></div>" +
+      // v0.2 — CI gate card (appended; the policy form above is untouched)
+      '<div class="card" style="margin-top:16px"><h3 class="card-title">CI gate</h3>' +
+      '<div class="subtle">Same verdict as `flakeguard gate --max-score N`: fails when any non-quarantined test scores above N or any quarantine has expired (F003).</div>' +
+      '<div class="target-row">' +
+      '<label class="subtle" for="gate-max">max score</label>' +
+      '<input id="gate-max" class="target-input suite-input" type="number" min="0" max="100" step="1" value="50" aria-label="Gate max score" />' +
+      '<button class="btn" id="gate-run" type="button">Run gate</button>' +
+      '<span id="gate-status" class="subtle" role="status"></span>' +
+      "</div>" +
+      '<div id="gate-result"></div></div>';
+    const gateBtn = $("#gate-run");
+    if (gateBtn) gateBtn.addEventListener("click", () => void runGate());
     const btn = $("#policy-save");
     if (btn) {
       btn.addEventListener("click", async () => {
@@ -653,6 +771,68 @@
           btn.disabled = false;
         }
       });
+    }
+  }
+
+  function gateVerdictHtml(g) {
+    if (g.ok) {
+      return '<div class="gate-ok">✓ gate passed — 0 failing tests above score ' + g.maxScore + " · 0 expired quarantines</div>";
+    }
+    const failing = g.failing || [];
+    const expired = g.expiredQuarantines || [];
+    const failRows = failing
+      .map(
+        (f) =>
+          "<tr>" +
+          '<td class="key" title="' + esc(f.testKey) + '">' + esc(f.testKey) + "</td>" +
+          '<td class="num score-hot">' + f.score + "</td>" +
+          "<td>" + esc(f.state) + "</td>" +
+          '<td class="mono">' + (f.owner ? esc(f.owner) : '<span class="subtle">(unmapped)</span>') + "</td>" +
+          "</tr>",
+      )
+      .join("");
+    const expRows = expired
+      .map(
+        (e) =>
+          "<tr>" +
+          '<td class="key" title="' + esc(e.testKey) + '">' + esc(e.testKey) + "</td>" +
+          "<td>" + esc(shortTime(e.expiresAt)) + "</td>" +
+          "</tr>",
+      )
+      .join("");
+    return (
+      '<div class="gate-bad">✗ gate failed — ' + failing.length + " failing test(s) above score " + g.maxScore +
+      " · " + expired.length + " expired quarantine(s)</div>" +
+      (failRows
+        ? '<div class="scroll-x"><table class="matrix"><thead><tr><th>FAILING TEST</th><th>SCORE</th><th>STATE</th><th>OWNER</th></tr></thead><tbody>' + failRows + "</tbody></table></div>"
+        : "") +
+      (expRows
+        ? '<div class="scroll-x" style="margin-top:10px"><table class="matrix"><thead><tr><th>EXPIRED QUARANTINE</th><th>EXPIRED AT</th></tr></thead><tbody>' + expRows + "</tbody></table></div>"
+        : "")
+    );
+  }
+
+  async function runGate() {
+    const input = $("#gate-max");
+    const status = $("#gate-status");
+    const result = $("#gate-result");
+    const btn = $("#gate-run");
+    const raw = input && input.value.trim() !== "" ? Number(input.value) : NaN;
+    if (!Number.isFinite(raw) || raw < 0 || raw > 100) {
+      if (status) status.textContent = "✗ max score must be a number between 0 and 100";
+      return;
+    }
+    if (btn) btn.disabled = true;
+    if (status) status.textContent = "running gate…";
+    try {
+      const g = await api("/api/gate?max-score=" + raw);
+      if (result) result.innerHTML = gateVerdictHtml(g);
+      if (status) status.textContent = "✓ checked " + shortTime(g.checkedAt);
+      showError(false);
+    } catch (err) {
+      if (status) status.textContent = "✗ " + (err && err.message ? err.message : "gate failed to run");
+    } finally {
+      if (btn) btn.disabled = false;
     }
   }
 
@@ -704,6 +884,8 @@
     state.loaded.heatmap = false;
     state.loaded.quarantine = false;
     state.loaded.owners = false;
+    state.trends = null;
+    state.loaded.trends = false;
     state.loaded.history = false;
     if (state.drawerKey) closeDrawer();
     setVersion(report.meta.version);
@@ -711,6 +893,7 @@
     if (!panes.heatmap.classList.contains("hidden")) void loadHeatmap();
     if (!panes.quarantine.classList.contains("hidden")) void loadQuarantine();
     if (!panes.owners.classList.contains("hidden")) void loadOwners();
+    if (!panes.trends.classList.contains("hidden")) void loadTrends();
     if (!panes.history.classList.contains("hidden")) void loadHistory();
   }
 
@@ -835,6 +1018,7 @@
     heatmap: loadHeatmap,
     quarantine: loadQuarantine,
     owners: loadOwners,
+    trends: loadTrends,
     policy: loadPolicy,
     history: loadHistory,
     docs: loadDocs,

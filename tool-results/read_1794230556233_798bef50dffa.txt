@@ -1,0 +1,990 @@
+     1→/* BackfillKit UI — vanilla SPA. No build step, no CDNs, no dependencies.
+     2→ * Tabs: Dashboard | Run | Runs | Verify | History | Docs.
+     3→ * Tab data is lazy-loaded on first open and cached in memory.
+     4→ * The Run tab polls /api/runs/:id every second while a run is active.
+     5→ */
+     6→(() => {
+     7→  "use strict";
+     8→
+     9→  // Spec helper: EVERY API call carries the XTransformPort marker.
+    10→  const api = (p, opts) =>
+    11→    fetch(p + (p.includes("?") ? "&" : "?") + "XTransformPort=" + window.XT_PORT, opts).then(async (r) => {
+    12→      if (!r.ok) {
+    13→        let body = null;
+    14→        let msg = "HTTP " + r.status;
+    15→        try {
+    16→          body = await r.json();
+    17→          if (body && body.error) msg = body.error;
+    18→        } catch (e) {
+    19→          /* non-JSON error */
+    20→        }
+    21→        const err = new Error(msg);
+    22→        err.body = body;
+    23→        throw err;
+    24→      }
+    25→      return r.json();
+    26→    });
+    27→
+    28→  const state = {
+    29→    registry: null,
+    30→    plan: null,
+    31→    dryRun: null,
+    32→    dashboardDef: "normalize-emails",
+    33→    runDef: "normalize-emails",
+    34→    runId: null,
+    35→    runView: null,
+    36→    pollTimer: null,
+    37→    runs: [],
+    38→    selectedRunId: null,
+    39→    runDetail: null,
+    40→    verifyReport: null,
+    41→    history: null,
+    42→    docs: null,
+    43→    loaded: { dashboard: false, run: false, runs: false, verify: false, history: false, docs: false },
+    44→    dryRunBusy: false,
+    45→  };
+    46→
+    47→  const $ = (sel) => document.querySelector(sel);
+    48→  const panes = {
+    49→    dashboard: $("#pane-dashboard"),
+    50→    run: $("#pane-run"),
+    51→    runs: $("#pane-runs"),
+    52→    verify: $("#pane-verify"),
+    53→    history: $("#pane-history"),
+    54→    docs: $("#pane-docs"),
+    55→  };
+    56→  const errorBanner = $("#error-banner");
+    57→
+    58→  const esc = (s) =>
+    59→    String(s)
+    60→      .replace(/&/g, "&amp;")
+    61→      .replace(/</g, "&lt;")
+    62→      .replace(/>/g, "&gt;")
+    63→      .replace(/"/g, "&quot;")
+    64→      .replace(/'/g, "&#39;");
+    65→
+    66→  function showError(on) {
+    67→    errorBanner.classList.toggle("hidden", !on);
+    68→  }
+    69→
+    70→  function setVersion(v) {
+    71→    const badge = $("#version-badge");
+    72→    if (badge && v) badge.textContent = "v" + v;
+    73→  }
+    74→
+    75→  function toast(msg, kind) {
+    76→    const box = $("#toasts");
+    77→    if (!box) return;
+    78→    const el = document.createElement("div");
+    79→    el.className = "toast " + (kind === "err" ? "err" : kind === "ok" ? "ok" : "");
+    80→    el.textContent = msg;
+    81→    box.appendChild(el);
+    82→    setTimeout(() => el.remove(), 3600);
+    83→  }
+    84→
+    85→  const SKELETON_DASH =
+    86→    '<div class="skeleton card-skel"></div><div class="skeleton card-skel"></div>' +
+    87→    '<div class="skeleton card-skel"></div><div class="skeleton card-skel"></div>' +
+    88→    '<div class="skeleton" style="height:260px"></div>';
+    89→  const SKELETON_LIST =
+    90→    '<div class="skeleton card-skel"></div><div class="skeleton card-skel"></div>' +
+    91→    '<div class="skeleton card-skel"></div><div class="skeleton card-skel"></div>';
+    92→  const SKELETON_PRE = '<div class="skeleton" style="height:320px"></div>';
+    93→
+    94→  function statCard(cls, label, value) {
+    95→    return (
+    96→      '<div class="card stat ' + cls + '" style="margin-bottom:0">' +
+    97→      '<div class="stat-label">' + esc(label) + '</div>' +
+    98→      '<div class="stat-value">' + esc(value) + "</div></div>"
+    99→    );
+   100→  }
+   101→
+   102→  function statusChip(status) {
+   103→    return '<span class="chip ' + esc(status) + '"><span class="dot"></span>' + esc(status) + "</span>";
+   104→  }
+   105→
+   106→  function fmtInt(n) {
+   107→    return Number(n || 0).toLocaleString("en-US");
+   108→  }
+   109→
+   110→  function fmtAgo(iso) {
+   111→    return String(iso || "").replace("T", " ").slice(0, 19);
+   112→  }
+   113→
+   114→  // ── findings cards ──────────────────────────────────────────
+   115→  function findingCard(f) {
+   116→    return (
+   117→      '<div class="finding">' +
+   118→      '<div class="finding-head">' +
+   119→      '<span class="code-chip ' + esc(f.severity) + '">' + esc(f.code) + "</span>" +
+   120→      '<span class="chip ' + esc(f.severity) + '">' + esc(f.severity) + "</span>" +
+   121→      '<span class="finding-title">' + esc(f.title) + "</span>" +
+   122→      "</div>" +
+   123→      '<div class="finding-msg">' + esc(f.detail) + "</div>" +
+   124→      (f.evidence ? '<div class="finding-loc">evidence: ' + esc(f.evidence) + "</div>" : "") +
+   125→      '<div class="finding-fix"><span class="arrow">→ Fix:</span> ' + esc(f.fix) + "</div>" +
+   126→      "</div>"
+   127→    );
+   128→  }
+   129→
+   130→  // ── export (registry download: JSON / MD / CSV) ─────────────
+   131→  async function downloadExport(format) {
+   132→    const res = await fetch("/api/export?format=" + format + "&XTransformPort=" + window.XT_PORT);
+   133→    if (!res.ok) throw new Error("HTTP " + res.status);
+   134→    const blob = await res.blob();
+   135→    const a = document.createElement("a");
+   136→    a.href = URL.createObjectURL(blob);
+   137→    a.download =
+   138→      format === "md" ? "backfillkit-report.md"
+   139→      : format === "csv" ? "backfillkit-runs.csv"
+   140→      : "backfillkit-report.json";
+   141→    document.body.appendChild(a);
+   142→    a.click();
+   143→    a.remove();
+   144→    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+   145→  }
+   146→
+   147→  function bindExportButtons() {
+   148→    const bind = (id, format) => {
+   149→      const btn = $(id);
+   150→      if (!btn) return;
+   151→      btn.addEventListener("click", async () => {
+   152→        const label = btn.textContent;
+   153→        btn.disabled = true;
+   154→        btn.textContent = "…";
+   155→        try {
+   156→          await downloadExport(format);
+   157→          btn.textContent = "✓ downloaded";
+   158→        } catch (err) {
+   159→          btn.textContent = "✗ failed";
+   160→          showError(true);
+   161→        } finally {
+   162→          setTimeout(() => {
+   163→            btn.textContent = label;
+   164→            btn.disabled = false;
+   165→          }, 1500);
+   166→        }
+   167→      });
+   168→    };
+   169→    bind("#export-json", "json");
+   170→    bind("#export-md", "md");
+   171→    bind("#export-csv", "csv");
+   172→  }
+   173→
+   174→  // ── Dashboard ───────────────────────────────────────────────
+   175→  function renderDashboard() {
+   176→    const plan = state.plan;
+   177→    const dry = state.dryRun;
+   178→    const defs = (state.registry && state.registry.defs) || [];
+   179→
+   180→    const defChips = defs
+   181→      .map((d) => '<button class="def-chip" data-def="' + esc(d.defName) + '" type="button">' + esc(d.defName) + "</button>")
+   182→      .join("");
+   183→
+   184→    let planHtml = '<div class="card"><div class="subtle">Press <b>Plan</b> to see the batch plan for a definition.</div></div>';
+   185→    if (plan) {
+   186→      const throttlePct = Math.min(100, Math.round((plan.throttleRowsPerSec / 5000) * 100));
+   187→      const unsafe = plan.warnings.some((w) => w.code === "B004");
+   188→      const eta = plan.etaSec >= 90 ? Math.round(plan.etaSec / 60) + " min" : Math.round(plan.etaSec * 10) / 10 + " s";
+   189→      planHtml =
+   190→        '<div class="stats">' +
+   191→        statCard("total", "Source rows", fmtInt(plan.sourceRows)) +
+   192→        statCard("batches", "Batches × size", plan.totalBatches + " × " + fmtInt(plan.batchSize)) +
+   193→        statCard("eta", "ETA @ throttle", eta) +
+   194→        statCard(plan.warnings.length ? "errors" : "eta", "Plan warnings", plan.warnings.length) +
+   195→        "</div>" +
+   196→        '<div class="card">' +
+   197→        '<h3 class="card-title">Plan — ' + esc(plan.defName) + "</h3>" +
+   198→        '<div class="kv">' +
+   199→        "<dt>description</dt><dd>" + esc(plan.description || "—") + "</dd>" +
+   200→        "<dt>transform</dt><dd>" + esc(plan.transform) + "</dd>" +
+   201→        "<dt>source</dt><dd>" + esc(plan.source) + " (" + fmtInt(plan.sourceRows) + " rows, sorted by " + esc(plan.batchKey) + ")</dd>" +
+   202→        "<dt>output</dt><dd>" + esc(plan.output) + "</dd>" +
+   203→        "<dt>throttle</dt><dd>" + fmtInt(plan.throttleRowsPerSec) + " rows/s" +
+   204→        ' <span class="bar-meter" style="display:inline-flex;vertical-align:middle;width:220px;margin-left:8px">' +
+   205→        '<span class="bartrack"><span class="bar' + (unsafe ? " failed" : "") + '" style="width:' + throttlePct + '%"></span><span class="unsafe-mark" title="5000 rows/s unsafe default"></span></span>' +
+   206→        "</span> <span class=\"subtle\">safe ≤ 5000</span></dd>" +
+   207→        "<dt>source sha256</dt><dd>" + esc(plan.sourceHash.slice(0, 24)) + "…</dd>" +
+   208→        "<dt>checks</dt><dd>" +
+   209→        (plan.checks.length
+   210→          ? plan.checks.map((c) => '<span class="chip pass" title="' + esc(c.check) + '">' + esc(c.id) + "</span>").join(" ")
+   211→          : '<span class="subtle">none declared</span>') +
+   212→        "</dd>" +
+   213→        "</div></div>";
+   214→      if (plan.warnings.length > 0) {
+   215→        planHtml += '<div class="card"><h3 class="card-title">Plan warnings</h3>' + plan.warnings.map(findingCard).join("") + "</div>";
+   216→      }
+   217→    }
+   218→
+   219→    let dryHtml = "";
+   220→    if (dry) {
+   221→      const batches = dry.diffs
+   222→        .map((d) => {
+   223→          const rows = d.error !== null
+   224→            ? '<div class="diff-rows"><div class="diff-change"><span class="diff-field">ERROR</span><span class="diff-before">' + esc(d.error) + "</span></div></div>"
+   225→            : d.samples
+   226→                .map((s) =>
+   227→                  '<div class="diff-change">' +
+   228→                  '<span class="diff-id">#' + esc(s.id) + "</span>" +
+   229→                  s.changes
+   230→                    .map(
+   231→                      (c) =>
+   232→                        '<span class="diff-field">' + esc(c.field) + '</span>' +
+   233→                        '<span class="diff-before">' + esc(c.before) + '</span>' +
+   234→                        '<span class="diff-arrow">→</span>' +
+   235→                        '<span class="diff-after">' + esc(c.after) + "</span>",
+   236→                    )
+   237→                    .join(" ") +
+   238→                  "</div>",
+   239→                )
+   240→                .join("");
+   241→          return (
+   242→            '<div class="diff-batch' + (d.error !== null ? " err" : "") + '">' +
+   243→            '<div class="diff-batch-head"><span class="batch-id">batch ' + esc(d.batchId) + "</span>" +
+   244→            "<span>" + d.changedRows + "/" + d.rows + " changed</span>" +
+   245→            (d.error !== null ? '<span class="chip failed">transform error</span>' : "") +
+   246→            "</div>" +
+   247→            '<div class="diff-rows">' + rows + "</div></div>"
+   248→          );
+   249→        })
+   250→        .join("");
+   251→      const invs = dry.invariants
+   252→        .map((i) =>
+   253→          '<div class="inv-row"><span class="chip ' + (i.ok ? (i.skipped ? "skipped" : "pass") : "failed") + '">' +
+   254→          (i.skipped ? "skipped" : i.ok ? "pass" : "FAIL") + "</span>" +
+   255→          '<span class="chip">' + esc(i.id) + '</span><span class="inv-detail">' + esc(i.detail) + "</span></div>",
+   256→        )
+   257→        .join("");
+   258→      dryHtml =
+   259→        '<div class="card">' +
+   260→        '<h3 class="card-title">Dry-run — ' + esc(dry.meta.defName) + " <span class=\"subtle\">(zero writes)</span></h3>" +
+   261→        '<div class="stats">' +
+   262→        statCard("total", "Batches sampled", dry.batchesSampled + "/" + dry.batchesTotal) +
+   263→        statCard("batches", "Rows sampled", fmtInt(dry.rowsSampled)) +
+   264→        statCard("eta", "Changed rows", fmtInt(dry.changedRows)) +
+   265→        statCard(dry.transformErrors ? "errors" : "eta", "Transform errors", dry.transformErrors) +
+   266→        "</div>" +
+   267→        (dry.diffs.length ? batches : '<div class="empty">no batches sampled</div>') +
+   268→        "</div>" +
+   269→        (dry.invariants.length ? '<div class="card"><h3 class="card-title">Invariants (sample scope)</h3>' + invs + "</div>" : "") +
+   270→        (dry.findings.length ? '<div class="card"><h3 class="card-title">Dry-run findings</h3>' + dry.findings.map(findingCard).join("") + "</div>" : "");
+   271→    }
+   272→
+   273→    panes.dashboard.innerHTML =
+   274→      '<div class="toolbar">' +
+   275→      "<div>" +
+   276→      '<h2 class="h-title">Dashboard</h2>' +
+   277→      '<div class="subtle">plan → dry-run → run → verify · every number below comes from the same engine the CLI runs</div>' +
+   278→      "</div>" +
+   279→      '<div>' +
+   280→      '<button class="btn ghost" id="export-json" type="button" title="Download the registry report as JSON">⬇ JSON</button>' +
+   281→      '<button class="btn ghost" id="export-md" type="button" title="Download the registry report as Markdown">⬇ MD</button>' +
+   282→      '<button class="btn ghost" id="export-csv" type="button" title="Download the runs table as CSV">⬇ CSV</button>' +
+   283→      "</div></div>" +
+   284→      '<div class="card target-card">' +
+   285→      '<h3 class="card-title">Backfill definition</h3>' +
+   286→      '<div class="target-row">' +
+   287→      '<input id="def-input" class="target-input" type="text" spellcheck="false" value="' + esc(state.dashboardDef) + '" placeholder="normalize-emails or fixtures/demo-dataset/backfills/normalize-emails.backfill.json" aria-label="Backfill definition" />' +
+   288→      '<select id="samples-select" class="tl-select" aria-label="Dry-run sample batches">' +
+   289→      [5, 10, 20, 40, 80].map((n) => '<option value="' + n + '"' + (n === 20 ? " selected" : "") + ">samples " + n + "</option>").join("") +
+   290→      "</select>" +
+   291→      '<button class="btn" id="plan-btn" type="button">Plan</button>' +
+   292→      '<button class="btn ghost" id="dryrun-btn" type="button">Dry-run</button>' +
+   293→      "</div>" +
+   294→      '<div class="def-chips">' + (defChips || '<span class="subtle">no bundled defs discovered</span>') + "</div>" +
+   295→      '<div id="def-status" class="subtle target-status" role="status"></div>' +
+   296→      "</div>" +
+   297→      planHtml +
+   298→      dryHtml;
+   299→
+   300→    bindExportButtons();
+   301→    const defInput = $("#def-input");
+   302→    const planBtn = $("#plan-btn");
+   303→    const dryBtn = $("#dryrun-btn");
+   304→    const status = $("#def-status");
+   305→
+   306→    panes.dashboard.querySelectorAll(".def-chip").forEach((chip) => {
+   307→      chip.addEventListener("click", () => {
+   308→        if (defInput) defInput.value = chip.dataset.def;
+   309→        state.dashboardDef = chip.dataset.def;
+   310→        void doPlan();
+   311→      });
+   312→    });
+   313→    if (planBtn) planBtn.addEventListener("click", () => void doPlan());
+   314→    if (dryBtn) dryBtn.addEventListener("click", () => void doDryRun());
+   315→    if (defInput) {
+   316→      defInput.addEventListener("keydown", (e) => {
+   317→        if (e.key === "Enter") void doPlan();
+   318→      });
+   319→      defInput.addEventListener("change", () => {
+   320→        state.dashboardDef = defInput.value.trim() || "normalize-emails";
+   321→      });
+   322→    }
+   323→
+   324→    async function doPlan() {
+   325→      const def = defInput ? defInput.value.trim() : "";
+   326→      if (!def) {
+   327→        if (status) status.textContent = "✗ enter a definition name or path first";
+   328→        return;
+   329→      }
+   330→      state.dashboardDef = def;
+   331→      if (planBtn) planBtn.disabled = true;
+   332→      if (status) status.textContent = "planning…";
+   333→      try {
+   334→        const plan = await api("/api/plan?def=" + encodeURIComponent(def));
+   335→        state.plan = plan;
+   336→        state.dryRun = null;
+   337→        if (status) status.textContent = "✓ planned " + plan.defName + " — " + plan.totalBatches + " batches · " + plan.warnings.length + " warning(s)";
+   338→        renderDashboard();
+   339→        showError(false);
+   340→      } catch (err) {
+   341→        if (status) status.textContent = "✗ " + (err && err.message ? err.message : "plan failed");
+   342→        toast("plan failed: " + (err && err.message ? err.message : "?"), "err");
+   343→      } finally {
+   344→        if (planBtn) planBtn.disabled = false;
+   345→      }
+   346→    }
+   347→
+   348→    async function doDryRun() {
+   349→      if (state.dryRunBusy) return;
+   350→      const def = defInput ? defInput.value.trim() : "";
+   351→      if (!def) {
+   352→        if (status) status.textContent = "✗ enter a definition name or path first";
+   353→        return;
+   354→      }
+   355→      const sel = $("#samples-select");
+   356→      const samples = sel ? Number(sel.value) : 20;
+   357→      state.dryRunBusy = true;
+   358→      state.dashboardDef = def;
+   359→      if (dryBtn) dryBtn.disabled = true;
+   360→      if (status) status.textContent = "dry-running… (in memory, zero writes)";
+   361→      try {
+   362→        const result = await api("/api/dry-run", {
+   363→          method: "POST",
+   364→          headers: { "Content-Type": "application/json" },
+   365→          body: JSON.stringify({ def, samples }),
+   366→        });
+   367→        state.dryRun = result;
+   368→        state.runId = null;
+   369→        state.runView = null;
+   370→        if (status) {
+   371→          status.textContent =
+   372→            "✓ dry-run " + result.meta.defName + " — " + result.changedRows + " changed rows in " + result.batchesSampled + " batches · " +
+   373→            result.findings.length + " finding(s) · marker written";
+   374→        }
+   375→        toast("dry-run done — " + result.changedRows + " changed rows (0 writes)", result.findings.some((f) => f.severity === "critical" || f.severity === "high") ? "err" : "ok");
+   376→        renderDashboard();
+   377→        showError(false);
+   378→      } catch (err) {
+   379→        if (status) status.textContent = "✗ " + (err && err.message ? err.message : "dry-run failed");
+   380→        toast("dry-run failed: " + (err && err.message ? err.message : "?"), "err");
+   381→      } finally {
+   382→        state.dryRunBusy = false;
+   383→        if (dryBtn) dryBtn.disabled = false;
+   384→      }
+   385→    }
+   386→  }
+   387→
+   388→  // ── Run tab ─────────────────────────────────────────────────
+   389→  function sparkline(samples) {
+   390→    if (!samples || samples.length < 2) return '<div class="subtle">collecting samples…</div>';
+   391→    const W = 560, H = 80, P = 5;
+   392→    const maxT = samples[samples.length - 1].t || 1;
+   393→    const maxR = Math.max(1, samples[samples.length - 1].rowsDone);
+   394→    const pts = samples
+   395→      .map((s) => {
+   396→        const x = P + (s.t / maxT) * (W - 2 * P);
+   397→        const y = H - P - (s.rowsDone / maxR) * (H - 2 * P);
+   398→        return x.toFixed(1) + "," + y.toFixed(1);
+   399→      })
+   400→      .join(" ");
+   401→    return (
+   402→      '<svg class="spark" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img" aria-label="Throughput sparkline">' +
+   403→      '<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="' + pts + '" />' +
+   404→      '<circle cx="' + pts.split(" ").pop().split(",")[0] + '" cy="' + pts.split(" ").pop().split(",")[1] + '" r="3" fill="var(--accent)" />' +
+   405→      "</svg>"
+   406→    );
+   407→  }
+   408→
+   409→  function renderRunTab() {
+   410→    const view = state.runView;
+   411→    const runningAnywhere = (state.runs || []).some((r) => r.status === "running");
+   412→
+   413→    let progressHtml = '<div id="run-progress-slot"><div class="card"><div class="subtle">No run selected — start one above' +
+   414→      (runningAnywhere ? " or adopt the running run below." : ".") + "</div></div></div>";
+   415→    if (view) {
+   416→      const l = view.ledger;
+   417→      const d = view.derived;
+   418→      const barClass = l.status === "running" ? " running" : l.status === "failed" ? " failed" : "";
+   419→      const failedRows = Object.keys(l.failedBatches)
+   420→        .sort((a, b) => Number(a) - Number(b))
+   421→        .map(
+   422→          (id) =>
+   423→            "<tr><td class=\"mono\">" + esc(id) + "</td><td class=\"mono\">" +
+   424→            esc(l.failedBatches[id].error) + "</td><td>×" + l.failedBatches[id].attempts + "</td></tr>",
+   425→        )
+   426→        .join("");
+   427→      const canPause = l.status === "running";
+   428→      const canResume = l.status === "paused" || l.status === "failed" || l.status === "cancelled";
+   429→      const canCancel = l.status === "running" || l.status === "paused" || l.status === "failed";
+   430→      progressHtml =
+   431→        '<div id="run-progress-slot"><div class="card">' +
+   432→        '<div class="run-head">' + statusChip(l.status) +
+   433→        '<span class="subtle">' + esc(l.runId) + "</span>" +
+   434→        '<span class="chip">' + esc(l.defName) + "</span>" +
+   435→        '<span class="chip">transform: ' + esc(l.transform) + "</span>" +
+   436→        (l.message ? '<span class="subtle" style="flex-basis:100%">' + esc(l.message) + "</span>" : "") +
+   437→        "</div>" +
+   438→        '<div class="bartrack progress-big"><div class="bar' + barClass + '" style="width:' + d.progressPct + '%"></div></div>' +
+   439→        '<div class="run-grid">' +
+   440→        '<div class="run-cell"><div class="stat-label">ROWS DONE</div><div class="stat-value">' + fmtInt(l.stats.rowsDone) + '<span class="subtle">/' + fmtInt(l.sourceRows) + "</span></div></div>" +
+   441→        '<div class="run-cell"><div class="stat-label">BATCHES</div><div class="stat-value">' + d.batchesDone + '<span class="subtle">/' + l.totalBatches + "</span></div></div>" +
+   442→        '<div class="run-cell"><div class="stat-label">CURRENT BATCH</div><div class="stat-value">' + (d.currentBatchId !== null ? "#" + esc(d.currentBatchId) : "—") + "</div></div>" +
+   443→        '<div class="run-cell"><div class="stat-label">THROUGHPUT</div><div class="stat-value">' + (d.throughputRowsPerSec !== null ? fmtInt(d.throughputRowsPerSec) : "—") + '<span class="subtle"> rows/s</span></div></div>' +
+   444→        '<div class="run-cell"><div class="stat-label">ETA</div><div class="stat-value">' + (d.etaSec !== null ? Math.ceil(d.etaSec) + "s" : "—") + "</div></div>" +
+   445→        '<div class="run-cell"><div class="stat-label">SKIPPED (RESUME)</div><div class="stat-value">' + l.skippedCompleted + "</div></div>" +
+   446→        "</div>" +
+   447→        '<div class="spark-wrap">' + '<div class="stat-label" style="margin-bottom:6px">THROUGHPUT SPARKLINE (rows done over time)</div>' + sparkline(l.stats.samples) + "</div>" +
+   448→        (Object.keys(l.failedBatches).length
+   449→          ? '<div style="margin-top:12px"><h3 class="card-title">Errors with retries</h3><div class="scroll-x"><table class="matrix"><thead><tr><th>BATCH</th><th>ERROR</th><th>ATTEMPTS</th></tr></thead><tbody>' + failedRows + "</tbody></table></div></div>"
+   450→          : "") +
+   451→        '<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">' +
+   452→        '<button class="btn ghost small" id="pause-btn" type="button"' + (canPause ? "" : " disabled") + ">⏸ Pause</button>" +
+   453→        '<button class="btn ghost small" id="resume-btn" type="button"' + (canResume ? "" : " disabled") + ">▶ Resume</button>" +
+   454→        '<button class="btn ghost small" id="retry-btn" type="button"' + (canResume && Object.keys(l.failedBatches).length ? "" : " disabled") + ' title="Resume and re-attempt the failed batches (--retry-failed)">↻ Retry failed</button>' +
+   455→        '<button class="btn danger small" id="cancel-btn" type="button"' + (canCancel ? "" : " disabled") + ">✕ Cancel</button>" +
+   456→        "</div></div></div>";
+   457→    }
+   458→
+   459→    panes.run.innerHTML =
+   460→      '<div class="toolbar">' +
+   461→      "<div>" +
+   462→      '<h2 class="h-title">Run</h2>' +
+   463→      '<div class="subtle">checkpointed + throttled execution — the ledger on disk is the source of truth (CLI and UI share one runner)</div>' +
+   464→      "</div></div>" +
+   465→      '<div class="card">' +
+   466→      '<h3 class="card-title">Start a run</h3>' +
+   467→      '<div class="target-row">' +
+   468→      '<input id="run-def-input" class="target-input" type="text" spellcheck="false" value="' + esc(state.runDef) + '" placeholder="normalize-emails" aria-label="Backfill definition to run" />' +
+   469→      '<label class="check-row"><input id="iam-sure" type="checkbox" /> i-am-sure (required)</label>' +
+   470→      '<label class="check-row">stop-after-batches <input id="stop-after" class="num-input" type="number" min="1" style="width:84px" placeholder="—" aria-label="Stop after N batches (crash simulation)" /></label>' +
+   471→      '<label class="check-row"><input id="keep-going" type="checkbox" /> keep-going</label>' +
+   472→      '<button class="btn" id="start-btn" type="button" disabled>▶ Start run</button>' +
+   473→      "</div>" +
+   474→      '<div class="subtle" style="margin-top:8px">The start button stays disabled until <b>i-am-sure</b> is checked. stop-after-batches = crash simulation: the run pauses after N batches and <b>Resume</b> must skip every completed batch (zero re-work). A prior dry-run is required (B005).</div>' +
+   475→      '<div id="run-status" class="subtle target-status" role="status"></div>' +
+   476→      "</div>" +
+   477→      progressHtml;
+   478→
+   479→    const defInput = $("#run-def-input");
+   480→    const sure = $("#iam-sure");
+   481→    const startBtn = $("#start-btn");
+   482→    const runStatus = $("#run-status");
+   483→
+   484→    if (defInput) {
+   485→      state.runDef = state.runDef || "normalize-emails";
+   486→      defInput.addEventListener("change", () => {
+   487→        state.runDef = defInput.value.trim() || "normalize-emails";
+   488→      });
+   489→    }
+   490→    if (sure && startBtn) {
+   491→      sure.addEventListener("change", () => {
+   492→        startBtn.disabled = !sure.checked;
+   493→      });
+   494→    }
+   495→    if (startBtn) {
+   496→      startBtn.addEventListener("click", async () => {
+   497→        const def = defInput ? defInput.value.trim() : "";
+   498→        if (!def) {
+   499→          if (runStatus) runStatus.textContent = "✗ enter a definition first";
+   500→          return;
+   501→        }
+   502→        state.runDef = def;
+   503→        const stopRaw = $("#stop-after") ? $("#stop-after").value.trim() : "";
+   504→        const body = { def, iAmSure: true };
+   505→        if (stopRaw !== "") body.stopAfterBatches = Number(stopRaw);
+   506→        if ($("#keep-going") && $("#keep-going").checked) body.keepGoing = true;
+   507→        startBtn.disabled = true;
+   508→        if (runStatus) runStatus.textContent = "starting…";
+   509→        try {
+   510→          const view = await api("/api/run", {
+   511→            method: "POST",
+   512→            headers: { "Content-Type": "application/json" },
+   513→            body: JSON.stringify(body),
+   514→          });
+   515→          state.runId = view.ledger.runId;
+   516→          state.runView = view;
+   517→          if (runStatus) runStatus.textContent = "✓ started " + view.ledger.runId;
+   518→          toast("run started — " + view.ledger.runId, "ok");
+   519→          renderRunTab();
+   520→          startPolling();
+   521→        } catch (err) {
+   522→          const data = err && err.body;
+   523→          if (runStatus) runStatus.textContent = "✗ " + (err && err.message ? err.message : "start failed");
+   524→          toast("run refused" + (data && data.error ? " — " + data.error : ""), "err");
+   525→        } finally {
+   526→          startBtn.disabled = !(sure && sure.checked);
+   527→        }
+   528→      });
+   529→    }
+   530→
+   531→    const bindControl = (id, fn) => {
+   532→      const btn = $(id);
+   533→      if (btn) btn.addEventListener("click", () => void fn());
+   534→    };
+   535→    bindControl("#pause-btn", doPause);
+   536→    bindControl("#resume-btn", doResume);
+   537→    bindControl("#retry-btn", () => doResume(true));
+   538→    bindControl("#cancel-btn", doCancel);
+   539→
+   540→    if (view && view.derived.active && !state.pollTimer) startPolling();
+   541→  }
+   542→
+   543→  function controlError(prefix, err) {
+   544→    toast(prefix + " failed: " + (err && err.message ? err.message : "?"), "err");
+   545→    showError(true);
+   546→  }
+   547→
+   548→  async function doPause() {
+   549→    if (!state.runId) return;
+   550→    try {
+   551→      state.runView = await api("/api/runs/" + encodeURIComponent(state.runId) + "/pause", { method: "POST" });
+   552→      toast("pause requested — honored between batches", "ok");
+   553→      renderRunTab();
+   554→    } catch (err) {
+   555→      controlError("pause", err);
+   556→    }
+   557→  }
+   558→
+   559→  async function doResume(retryFailed) {
+   560→    if (!state.runId) return;
+   561→    try {
+   562→      state.runView = await api("/api/runs/" + encodeURIComponent(state.runId) + "/resume", {
+   563→        method: "POST",
+   564→        headers: { "Content-Type": "application/json" },
+   565→        body: JSON.stringify(retryFailed ? { retryFailed: true } : {}),
+   566→      });
+   567→      toast("resumed — completed batches are skipped (zero re-work)", "ok");
+   568→      renderRunTab();
+   569→      startPolling();
+   570→    } catch (err) {
+   571→      controlError("resume", err);
+   572→    }
+   573→  }
+   574→
+   575→  async function doCancel() {
+   576→    if (!state.runId) return;
+   577→    try {
+   578→      state.runView = await api("/api/runs/" + encodeURIComponent(state.runId) + "/cancel", { method: "POST" });
+   579→      toast("cancel requested — honored between batches", "ok");
+   580→      renderRunTab();
+   581→    } catch (err) {
+   582→      controlError("cancel", err);
+   583→    }
+   584→  }
+   585→
+   586→  function startPolling() {
+   587→    stopPolling();
+   588→    const tick = async () => {
+   589→      state.pollTimer = null;
+   590→      if (!state.runId || !panes.run || panes.run.classList.contains("hidden")) {
+   591→        return; // paused polling while the tab is hidden — resumed on tab open
+   592→      }
+   593→      try {
+   594→        const view = await api("/api/runs/" + encodeURIComponent(state.runId));
+   595→        state.runView = view;
+   596→        renderRunProgress();
+   597→        if (view.derived.active) {
+   598→          state.pollTimer = setTimeout(tick, 1000);
+   599→        } else {
+   600→          toast("run " + view.ledger.status + " — " + view.ledger.stats.rowsDone + "/" + view.ledger.sourceRows + " rows", view.ledger.status === "completed" ? "ok" : "err");
+   601→          void loadRuns().then(() => {
+   602→            if (!panes.runs.classList.contains("hidden")) renderRuns();
+   603→            if (!panes.verify.classList.contains("hidden")) renderVerify();
+   604→          });
+   605→        }
+   606→      } catch (err) {
+   607→        showError(true);
+   608→        state.pollTimer = setTimeout(tick, 3000);
+   609→      }
+   610→    };
+   611→    void tick();
+   612→  }
+   613→
+   614→  function stopPolling() {
+   615→    if (state.pollTimer) {
+   616→      clearTimeout(state.pollTimer);
+   617→      state.pollTimer = null;
+   618→    }
+   619→  }
+   620→
+   621→  /** Re-render ONLY the progress card while polling (keeps inputs alive). */
+   622→  function renderRunProgress() {
+   623→    const card = document.getElementById("run-progress-slot");
+   624→    if (!card) {
+   625→      renderRunTab();
+   626→      return;
+   627→    }
+   628→    const view = state.runView;
+   629→    if (!view) return;
+   630→    const l = view.ledger;
+   631→    const d = view.derived;
+   632→    const failedCount = Object.keys(l.failedBatches).length;
+   633→    const failedRows = Object.keys(l.failedBatches)
+   634→      .sort((a, b) => Number(a) - Number(b))
+   635→      .map(
+   636→        (id) =>
+   637→          "<tr><td class=\"mono\">" + esc(id) + "</td><td class=\"mono\">" +
+   638→          esc(l.failedBatches[id].error) + "</td><td>×" + l.failedBatches[id].attempts + "</td></tr>",
+   639→      )
+   640→      .join("");
+   641→    card.innerHTML =
+   642→      '<div class="card">' +
+   643→      '<div class="run-head">' + statusChip(l.status) +
+   644→      '<span class="subtle">' + esc(l.runId) + "</span>" +
+   645→      '<span class="chip">' + esc(l.defName) + "</span>" +
+   646→      '<span class="chip">transform: ' + esc(l.transform) + "</span>" +
+   647→      (l.message ? '<span class="subtle" style="flex-basis:100%">' + esc(l.message) + "</span>" : "") +
+   648→      "</div>" +
+   649→      '<div class="bartrack progress-big"><div class="bar' + (l.status === "running" ? " running" : l.status === "failed" ? " failed" : "") + '" style="width:' + d.progressPct + '%"></div></div>' +
+   650→      '<div class="run-grid">' +
+   651→      '<div class="run-cell"><div class="stat-label">ROWS DONE</div><div class="stat-value">' + fmtInt(l.stats.rowsDone) + '<span class="subtle">/' + fmtInt(l.sourceRows) + "</span></div></div>" +
+   652→      '<div class="run-cell"><div class="stat-label">BATCHES</div><div class="stat-value">' + d.batchesDone + '<span class="subtle">/' + l.totalBatches + "</span></div></div>" +
+   653→      '<div class="run-cell"><div class="stat-label">CURRENT BATCH</div><div class="stat-value">' + (d.currentBatchId !== null ? "#" + esc(d.currentBatchId) : "—") + "</div></div>" +
+   654→      '<div class="run-cell"><div class="stat-label">THROUGHPUT</div><div class="stat-value">' + (d.throughputRowsPerSec !== null ? fmtInt(d.throughputRowsPerSec) : "—") + '<span class="subtle"> rows/s</span></div></div>' +
+   655→      '<div class="run-cell"><div class="stat-label">ETA</div><div class="stat-value">' + (d.etaSec !== null ? Math.ceil(d.etaSec) + "s" : "—") + "</div></div>" +
+   656→      '<div class="run-cell"><div class="stat-label">SKIPPED (RESUME)</div><div class="stat-value">' + l.skippedCompleted + "</div></div>" +
+   657→      "</div>" +
+   658→      '<div class="spark-wrap">' + '<div class="stat-label" style="margin-bottom:6px">THROUGHPUT SPARKLINE (rows done over time)</div>' + sparkline(l.stats.samples) + "</div>" +
+   659→      (failedCount
+   660→        ? '<div style="margin-top:12px"><h3 class="card-title">Errors with retries</h3><div class="scroll-x"><table class="matrix"><thead><tr><th>BATCH</th><th>ERROR</th><th>ATTEMPTS</th></tr></thead><tbody>' + failedRows + "</tbody></table></div></div>"
+   661→        : "") +
+   662→      '<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">' +
+   663→      '<button class="btn ghost small" id="pause-btn" type="button"' + (l.status === "running" ? "" : " disabled") + ">⏸ Pause</button>" +
+   664→      '<button class="btn ghost small" id="resume-btn" type="button"' + (["paused", "failed", "cancelled"].includes(l.status) ? "" : " disabled") + ">▶ Resume</button>" +
+   665→      '<button class="btn ghost small" id="retry-btn" type="button"' + (["paused", "failed", "cancelled"].includes(l.status) && failedCount ? "" : " disabled") + '>↻ Retry failed</button>' +
+   666→      '<button class="btn danger small" id="cancel-btn" type="button"' + (["running", "paused", "failed"].includes(l.status) ? "" : " disabled") + ">✕ Cancel</button>" +
+   667→      "</div></div>";
+   668→    const bindControl = (id, fn) => {
+   669→      const btn = $(id);
+   670→      if (btn) btn.addEventListener("click", () => void fn());
+   671→    };
+   672→    bindControl("#pause-btn", doPause);
+   673→    bindControl("#resume-btn", doResume);
+   674→    bindControl("#retry-btn", () => doResume(true));
+   675→    bindControl("#cancel-btn", doCancel);
+   676→  }
+   677→
+   678→  // ── Runs tab ────────────────────────────────────────────────
+   679→  async function loadRuns() {
+   680→    try {
+   681→      const data = await api("/api/runs");
+   682→      state.runs = data.runs || [];
+   683→      return state.runs;
+   684→    } catch (err) {
+   685→      showError(true);
+   686→      return [];
+   687→    }
+   688→  }
+   689→
+   690→  function renderRuns() {
+   691→    const runs = state.runs;
+   692→    const rows = runs
+   693→      .map(
+   694→        (r) =>
+   695→          '<tr class="clickable" data-run="' + esc(r.runId) + '">' +
+   696→          '<td class="mono">' + esc(r.runId) + "</td>" +
+   697→          "<td>" + esc(r.defName) + "</td>" +
+   698→          "<td>" + statusChip(r.status) + "</td>" +
+   699→          '<td class="mono">' + fmtInt(r.rowsDone) + "/" + fmtInt(r.sourceRows) + "</td>" +
+   700→          '<td class="mono">' + r.batchesDone + "/" + r.totalBatches + "</td>" +
+   701→          "<td>" + r.failedBatchCount + "</td>" +
+   702→          "<td>" + r.errors + "</td>" +
+   703→          "<td>" + (r.skippedCompleted > 0 ? '<span class="chip skipped">' + r.skippedCompleted + "</span>" : "0") + "</td>" +
+   704→          '<td class="mono">' + esc(fmtAgo(r.updatedAt)) + "</td>" +
+   705→          "</tr>",
+   706→      )
+   707→      .join("");
+   708→
+   709→    let detailHtml = "";
+   710→    if (state.selectedRunId && state.runDetail) {
+   711→      const l = state.runDetail.ledger;
+   712→      const d = state.runDetail.derived;
+   713→      detailHtml =
+   714→        '<div class="card">' +
+   715→        '<h3 class="card-title">Ledger detail — <span class="subtle">' + esc(l.runId) + "</span></h3>" +
+   716→        '<dl class="kv">' +
+   717→        "<dt>status</dt><dd>" + esc(l.status) + (l.message ? " — " + esc(l.message) : "") + "</dd>" +
+   718→        "<dt>def</dt><dd>" + esc(l.defName) + " (" + esc(l.defPath) + ")</dd>" +
+   719→        "<dt>transform</dt><dd>" + esc(l.transform) + "</dd>" +
+   720→        "<dt>progress</dt><dd>" + fmtInt(l.stats.rowsDone) + "/" + fmtInt(l.sourceRows) + " rows · " + d.batchesDone + "/" + l.totalBatches + " batches · " + d.progressPct + "%</dd>" +
+   721→        "<dt>throttle</dt><dd>" + fmtInt(l.throttleRowsPerSec) + " rows/s · batch size " + fmtInt(l.batchSize) + "</dd>" +
+   722→        "<dt>skipped-completed</dt><dd>" + l.skippedCompleted + " batch(es) skipped on resume — the zero-rework counter</dd>" +
+   723→        "<dt>failed batches</dt><dd>" +
+   724→        (Object.keys(l.failedBatches).length
+   725→          ? Object.keys(l.failedBatches)
+   726→              .sort((a, b) => Number(a) - Number(b))
+   727→              .map((id) => "batch " + esc(id) + " ×" + l.failedBatches[id].attempts + " — " + esc(l.failedBatches[id].error))
+   728→              .join("<br>")
+   729→          : "none") +
+   730→        "</dd>" +
+   731→        "<dt>done batches</dt><dd>" + (l.doneBatchIds.length ? l.doneBatchIds.join(", ") : "none") + "</dd>" +
+   732→        "<dt>source</dt><dd>" + esc(l.source) + " (sha256 " + esc(l.sourceHash.slice(0, 16)) + "…)</dd>" +
+   733→        "<dt>output</dt><dd>" + esc(l.output) + "</dd>" +
+   734→        "<dt>started / updated</dt><dd>" + esc(fmtAgo(l.stats.startedAt)) + " → " + esc(fmtAgo(l.stats.updatedAt)) + "</dd>" +
+   735→        "</dl></div>";
+   736→    }
+   737→
+   738→    panes.runs.innerHTML =
+   739→      '<div class="toolbar">' +
+   740→      "<div>" +
+   741→      '<h2 class="h-title">Runs</h2>' +
+   742→      '<div class="subtle">every ledger in data/backfills/ — survives server restarts; click a row for the full ledger</div>' +
+   743→      "</div>" +
+   744→      '<button class="btn ghost" id="runs-refresh" type="button">↻ Refresh</button>' +
+   745→      "</div>" +
+   746→      '<div class="card"><div class="scroll-x"><table class="matrix">' +
+   747→      "<thead><tr><th>RUN</th><th>DEF</th><th>STATUS</th><th>ROWS</th><th>BATCHES</th><th>FAILED</th><th>ERRORS</th><th>SKIPPED</th><th>UPDATED</th></tr></thead>" +
+   748→      "<tbody>" + (rows || '<tr><td colspan="9" class="subtle">no runs yet — start one on the Run tab</td></tr>') + "</tbody>" +
+   749→      "</table></div></div>" +
+   750→      detailHtml;
+   751→
+   752→    const refresh = $("#runs-refresh");
+   753→    if (refresh) refresh.addEventListener("click", async () => { await loadRuns(); renderRuns(); toast("runs refreshed", "ok"); });
+   754→    panes.runs.querySelectorAll("tr.clickable").forEach((tr) => {
+   755→      tr.addEventListener("click", async () => {
+   756→        state.selectedRunId = tr.dataset.run;
+   757→        try {
+   758→          state.runDetail = await api("/api/runs/" + encodeURIComponent(state.selectedRunId));
+   759→          renderRuns();
+   760→        } catch (err) {
+   761→          toast("could not load ledger: " + (err && err.message ? err.message : "?"), "err");
+   762→        }
+   763→      });
+   764→    });
+   765→  }
+   766→
+   767→  // ── Verify tab ──────────────────────────────────────────────
+   768→  function renderVerify() {
+   769→    const runs = state.runs;
+   770→    const options = runs
+   771→      .map((r) => {
+   772→        const label = r.defName + " · " + r.runId + " (" + r.status + ")";
+   773→        const selected = state.verifyRunId === r.runId ? " selected" : "";
+   774→        return '<option value="' + esc(r.runId) + '"' + selected + ">" + esc(label) + "</option>";
+   775→      })
+   776→      .join("");
+   777→
+   778→    let reportHtml = '<div class="card"><div class="subtle">Pick a <b>completed</b> run and press Verify — recomputes ALL invariants over the FULL output + row-count diff + sample re-diff.</div></div>';
+   779→    if (state.verifyReport) {
+   780→      const rep = state.verifyReport;
+   781→      const invRows = rep.invariants
+   782→        .map(
+   783→          (i) =>
+   784→            '<div class="inv-row"><span class="chip ' + (i.ok ? (i.skipped ? "skipped" : "pass") : "failed") + '">' +
+   785→            (i.skipped ? "skipped" : i.ok ? "pass" : "FAIL") + "</span>" +
+   786→            '<span class="chip">' + esc(i.id) + "</span>" +
+   787→            '<span class="inv-detail">' + esc(i.check) + " — " + esc(i.detail) + "</span>" +
+   788→            (i.violations.length ? '<span class="chip failed">ids: ' + i.violations.join(", ") + "</span>" : "") +
+   789→            "</div>",
+   790→        )
+   791→        .join("");
+   792→      reportHtml =
+   793→        '<div class="verify-banner ' + (rep.ok ? "ok" : "bad") + '">' +
+   794→        (rep.ok ? "✓ verify PASSED" : "✗ verify FAILED") +
+   795→        " — run " + esc(rep.meta.runId) + " (" + esc(rep.meta.defName) + ")</div>" +
+   796→        '<div class="stats">' +
+   797→        statCard("total", "Source rows", fmtInt(rep.rowCountDiff.source)) +
+   798→        statCard("batches", "Output rows", fmtInt(rep.rowCountDiff.output)) +
+   799→        statCard(rep.rowCountDiff.equal ? "eta" : "errors", "Row count", rep.rowCountDiff.equal ? "match" : "MISMATCH") +
+   800→        statCard(rep.rediff.mismatches ? "errors" : "eta", "Re-diff mismatches", rep.rediff.mismatches) +
+   801→        "</div>" +
+   802→        '<div class="card"><h3 class="card-title">Invariants (full output)</h3>' + (invRows || '<div class="subtle">none declared</div>') + "</div>" +
+   803→        '<div class="card"><h3 class="card-title">Sample re-diff</h3><div class="subtle">' +
+   804→        rep.rediff.batches + " batch(es) · " + fmtInt(rep.rediff.rowsCompared) + " rows compared · " + rep.rediff.mismatches + " mismatch(es)" +
+   805→        (rep.rediff.first.length
+   806→          ? "</div><pre class=\"code\">" + esc(rep.rediff.first.map((m) => "batch " + m.batchId + " id " + m.id + " field " + m.field + ": " + m.expected + " → " + m.actual).join("\n")) + "</pre>"
+   807→          : "</div>") +
+   808→        "</div>" +
+   809→        (rep.findings.length ? '<div class="card"><h3 class="card-title">Findings</h3>' + rep.findings.map(findingCard).join("") + "</div>" : "");
+   810→    }
+   811→
+   812→    panes.verify.innerHTML =
+   813→      '<div class="toolbar">' +
+   814→      "<div>" +
+   815→      '<h2 class="h-title">Verify</h2>' +
+   816→      '<div class="subtle">the last mile of a safe backfill: prove the output before you trust it (exit 1 on the CLI when it fails)</div>' +
+   817→      "</div></div>" +
+   818→      '<div class="card"><div class="target-row">' +
+   819→      '<select id="verify-select" class="tl-select" style="flex:1 1 320px">' + (options || '<option>no runs yet</option>') + "</select>" +
+   820→      '<button class="btn" id="verify-btn" type="button">Verify run</button>' +
+   821→      "</div></div>" +
+   822→      reportHtml;
+   823→
+   824→    const btn = $("#verify-btn");
+   825→    const sel = $("#verify-select");
+   826→    if (btn && sel) {
+   827→      btn.addEventListener("click", async () => {
+   828→        const runId = sel.value;
+   829→        if (!runId) return;
+   830→        state.verifyRunId = runId;
+   831→        btn.disabled = true;
+   832→        btn.textContent = "verifying…";
+   833→        try {
+   834→          state.verifyReport = await api("/api/verify", {
+   835→            method: "POST",
+   836→            headers: { "Content-Type": "application/json" },
+   837→            body: JSON.stringify({ runId }),
+   838→          });
+   839→          renderVerify();
+   840→          toast(state.verifyReport.ok ? "verify PASSED" : "verify FAILED", state.verifyReport.ok ? "ok" : "err");
+   841→        } catch (err) {
+   842→          toast("verify failed: " + (err && err.message ? err.message : "?"), "err");
+   843→        } finally {
+   844→          btn.disabled = false;
+   845→          btn.textContent = "Verify run";
+   846→        }
+   847→      });
+   848→    }
+   849→  }
+   850→
+   851→  // ── History tab ─────────────────────────────────────────────
+   852→  function renderHistory() {
+   853→    const entries = (state.history && state.history.entries) || [];
+   854→    panes.history.innerHTML =
+   855→      '<div class="toolbar">' +
+   856→      "<div>" +
+   857→      '<h2 class="h-title">History</h2>' +
+   858→      '<div class="subtle">the last ' + 8 + " actions — plan, dry-run, run, pause/resume/cancel, verify, reset (newest first)</div>" +
+   859→      "</div></div>" +
+   860→      '<div class="history-list">' +
+   861→      (entries.length
+   862→        ? entries
+   863→            .map(
+   864→              (e) =>
+   865→                '<div class="history-item">' +
+   866→                '<span class="history-target"><span class="chip" style="margin-right:8px">' + esc(e.action) + "</span>" + esc(e.target) + " — " + esc(e.summary) + "</span>" +
+   867→                '<span class="history-meta">' + esc(fmtAgo(e.at)) + "</span>" +
+   868→                "</div>",
+   869→            )
+   870→            .join("")
+   871→        : '<div class="empty">no actions recorded yet</div>') +
+   872→      "</div>";
+   873→  }
+   874→
+   875→  // ── Docs tab ────────────────────────────────────────────────
+   876→  function renderDocs(data) {
+   877→    panes.docs.innerHTML = '<div class="docs">' + data.html + "</div>";
+   878→  }
+   879→
+   880→  // ── tab loading (lazy, cached) ──────────────────────────────
+   881→  async function loadTab(tab) {
+   882→    const pane = panes[tab];
+   883→    if (tab === "dashboard") {
+   884→      if (!state.registry) {
+   885→        pane.innerHTML = SKELETON_DASH;
+   886→        try {
+   887→          state.registry = await api("/api/report");
+   888→          setVersion(state.registry.meta.version);
+   889→        } catch (err) {
+   890→          pane.innerHTML = '<div class="empty">Could not load the registry.</div>';
+   891→          showError(true);
+   892→          return;
+   893→        }
+   894→      }
+   895→      if (!state.plan && !state.dryRun && state.registry.defs.length > 0) {
+   896→        // auto-plan the first bundled def so the dashboard is never empty
+   897→        try {
+   898→          state.plan = await api("/api/plan?def=" + encodeURIComponent(state.registry.defs[0].defName));
+   899→        } catch (err) {
+   900→          /* leave the empty state */
+   901→        }
+   902→      }
+   903→      renderDashboard();
+   904→      state.loaded.dashboard = true;
+   905→      return;
+   906→    }
+   907→    if (tab === "run") {
+   908→      renderRunTab();
+   909→      state.loaded.run = true;
+   910→      // adopt the most recent active run (survives a page reload mid-run)
+   911→      if (!state.runView || (!state.runView.derived.active && ["completed", "failed", "cancelled"].includes(state.runView.ledger.status))) {
+   912→        try {
+   913→          const data = await api("/api/runs");
+   914→          const active = (data.runs || []).find((r) => r.status === "running");
+   915→          if (active && (!state.runId || state.runId !== active.runId)) {
+   916→            state.runId = active.runId;
+   917→            state.runView = await api("/api/runs/" + encodeURIComponent(active.runId));
+   918→            renderRunTab();
+   919→            startPolling();
+   920→          } else if (state.runId) {
+   921→            state.runView = await api("/api/runs/" + encodeURIComponent(state.runId));
+   922→            renderRunTab();
+   923→            if (state.runView.derived.active) startPolling();
+   924→          }
+   925→        } catch (err) {
+   926→          /* keep whatever is rendered */
+   927→        }
+   928→      } else if (state.runView && state.runView.derived.active && !state.pollTimer) {
+   929→        startPolling();
+   930→      }
+   931→      return;
+   932→    }
+   933→    if (tab === "runs") {
+   934→      pane.innerHTML = SKELETON_LIST;
+   935→      await loadRuns();
+   936→      renderRuns();
+   937→      state.loaded.runs = true;
+   938→      return;
+   939→    }
+   940→    if (tab === "verify") {
+   941→      pane.innerHTML = SKELETON_LIST;
+   942→      await loadRuns();
+   943→      renderVerify();
+   944→      state.loaded.verify = true;
+   945→      return;
+   946→    }
+   947→    if (tab === "history") {
+   948→      pane.innerHTML = SKELETON_LIST;
+   949→      try {
+   950→        state.history = await api("/api/history");
+   951→        renderHistory();
+   952→      } catch (err) {
+   953→        pane.innerHTML = '<div class="empty">Could not load history.</div>';
+   954→        showError(true);
+   955→      }
+   956→      state.loaded.history = true;
+   957→      return;
+   958→    }
+   959→    // docs
+   960→    pane.innerHTML = SKELETON_PRE;
+   961→    try {
+   962→      if (!state.docs) state.docs = await api("/api/docs");
+   963→      renderDocs(state.docs);
+   964→    } catch (err) {
+   965→      pane.innerHTML = '<div class="empty">Could not load the docs.</div>';
+   966→      showError(true);
+   967→    }
+   968→    state.loaded.docs = true;
+   969→  }
+   970→
+   971→  function switchTab(tab) {
+   972→    document.querySelectorAll(".tab").forEach((b) => {
+   973→      b.classList.toggle("active", b.dataset.tab === tab);
+   974→      b.setAttribute("aria-selected", b.dataset.tab === tab ? "true" : "false");
+   975→    });
+   976→    Object.entries(panes).forEach(([name, el]) => el.classList.toggle("hidden", name !== tab));
+   977→    if (tab !== "run") {
+   978→      // keep polling while hidden? No — the runner is server-side; resume polling on return.
+   979→      stopPolling();
+   980→    }
+   981→    void loadTab(tab);
+   982→  }
+   983→
+   984→  document.querySelectorAll(".tab").forEach((b) => {
+   985→    b.addEventListener("click", () => switchTab(b.dataset.tab));
+   986→  });
+   987→
+   988→  switchTab("dashboard");
+   989→})();
+   990→

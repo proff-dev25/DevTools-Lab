@@ -1,6 +1,6 @@
 {
   "name": "backfillkit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The 40-million-row UPDATE nobody taught you to run safely — plans a data backfill as batches, dry-runs it with before/after diffs, runs it checkpointed/throttled so a crash resumes with zero re-written batches, shows live progress, and verifies invariants after. CLI + web UI with full parity.",
   "type": "module",
   "license": "MIT",

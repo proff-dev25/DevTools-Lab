@@ -19,6 +19,7 @@ bun run cli -- score
 bun run cli -- quarantine apply && bun run cli -- quarantine list
 bun run cli -- report --owner @payments
 bun run cli -- gate --max-score 50
+bun run cli -- trends                          # weekly flake trend + regressions + waste estimate (v0.2)
 bun run typecheck
 ```
 
@@ -35,6 +36,10 @@ Exit codes: `0` ok · `1` gate failed · `2` usage error.
    board (`data/quarantine.json`).
 4. **Own** — CODEOWNERS routing → per-owner flake reports; unmapped files are flagged.
 5. **Gate** — `gate --max-score 50` fails CI on over-budget scores or expired quarantines.
+6. **Trends (new in v0.2.0)** — weekly flake buckets (last 8 ISO weeks, zero-filled), top-offender
+   ▁▂▃▄▅▆▇█ sparklines, score regressions (recent 14 days vs prior 14 days) and a CI-waste
+   estimate — via `trends`, `GET /api/trends` and the UI's Trends tab. The CI gate is now also
+   available over HTTP (`GET /api/gate?max-score=N`) and from the Policy tab.
 
 ## Golden numbers (bundled fixture — verified by `bun run demo`)
 
@@ -59,14 +64,15 @@ a file with no owner (F005), and a rare run with too little evidence (F006).
 ## HTTP API (same engine as the CLI)
 
 `GET /api/health` · `GET /api/report` · `POST /api/ingest {path|json}` ·
-`POST /api/reset` · `GET /api/tests` · `GET /api/heatmap` · `GET /api/quarantine` ·
+`POST /api/reset` · `GET /api/tests` · `GET /api/heatmap` · `GET /api/trends` · `GET /api/gate?max-score=N` ·
+`GET /api/quarantine` ·
 `POST /api/quarantine/apply` · `GET /api/owners` · `GET/POST /api/policy` ·
 `GET /api/history` · `GET /api/export?format=json|md|csv` · `GET /api/docs`
 
 ## Architecture
 
 ```
-src/engine/   pure deterministic core (ingest, store, score, rules, owners, heatmap, policy)
+src/engine/   pure deterministic core (ingest, store, score, rules, owners, heatmap, policy, trends)
 src/cli/      thin Commander wrapper (exit codes 0/1/2)
 src/server/   Express: serves the engine over HTTP + the static UI
 src/ui/       vanilla HTML/CSS/JS dashboard (no frameworks, no build step, no CDNs)

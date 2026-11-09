@@ -10,7 +10,9 @@ import { join, resolve } from "node:path";
 export const HERE = fileURLToPath(new URL(".", import.meta.url)); // .../socketproof/src/engine/
 export const PACKAGE_ROOT = resolve(HERE, "..", ".."); // .../socketproof/
 
-export const TRACES_DIR = join(PACKAGE_ROOT, "data", "traces");
+export const DATA_DIR = join(PACKAGE_ROOT, "data");
+export const TRACES_DIR = join(DATA_DIR, "traces");
+export const GOLDEN_PATH = join(DATA_DIR, "golden.json"); // v0.2.0: the one new persisted artifact (golden baseline)
 export const SCENARIOS_DIR = join(PACKAGE_ROOT, "fixtures", "chat-server", "scenarios");
 export const UI_DIR = join(PACKAGE_ROOT, "src", "ui");
 export const DOCS_MD = join(PACKAGE_ROOT, "docs", "DOCS.md");

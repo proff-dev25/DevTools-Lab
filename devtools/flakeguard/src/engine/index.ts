@@ -455,6 +455,10 @@ export function ensureFixtureState(dataDir: string = DATA_DIR, fixtureDir: strin
 export { detectAndParse, collectReportFiles };
 export type { DetectedReport };
 
+// v0.2 trends — weekly buckets, top-offender series, regressions, waste estimate.
+export { buildTrends, formatMs, sparkline } from "./trends";
+export type { OffenderTrend, Regression, TrendsResult, TrendWeek, WasteEstimate } from "./trends";
+
 /** Resolve a user-supplied ingest path: relative → package root. Must exist. */
 export function resolveIngestTarget(input: string): string {
   const raw = input.trim();

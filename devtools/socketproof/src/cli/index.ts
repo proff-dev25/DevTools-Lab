@@ -1,5 +1,5 @@
 /**
- * SocketProof CLI — `record | infer | check | chaos | scenarios | diff | demo`.
+ * SocketProof CLI — `record | infer | check | chaos | scenarios | diff | golden | replay | demo`.
  * Exit codes: 0 = clean / demo ran · 1 = gate failed (findings or failed
  * scenarios) · 2 = usage error.
  *
@@ -12,10 +12,13 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   buildContract,
+  checkGolden,
   closeFixture,
   diffTraceFiles,
   ensureFixture,
+  findingsTable,
   GOLDEN_DEMO,
+  loadGolden,
   loadScenarios,
   loadTrace,
   printCheck,
@@ -25,7 +28,9 @@ import {
   printFindings,
   printRecord,
   printScenarios,
+  promoteGolden,
   recordSession,
+  replayScript,
   runScenario,
   runScenarioPack,
   runCheck,
@@ -90,6 +95,10 @@ Examples:
   $ socketproof scenarios --url demo
   $ socketproof diff a.json b.json
   $ socketproof demo
+  $ socketproof golden promote traces/demo.json
+  $ socketproof golden show --json
+  $ socketproof golden check --demo --seconds 3
+  $ socketproof replay traces/demo.json --out replay.js
 
 Exit codes:
   0  clean / demo ran
@@ -237,6 +246,114 @@ program
     const result = diffTraceFiles(a, b);
     if (opts.json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     else printDiff(result);
+  });
+
+// ── golden (v0.2.0) ──────────────────────────────────────────────────────────
+const golden = program
+  .command("golden")
+  .description("promote a trace's contract to the golden baseline and check live targets against it");
+
+golden
+  .command("promote")
+  .description("promote a stored trace's inferred contract to the golden baseline (data/golden.json)")
+  .argument("<trace>", "trace file (path or name under data/traces)")
+  .action((trace: string) => {
+    const record = promoteGolden(trace); // unknown trace throws → exit 2 with the actionable message
+    const events = Object.keys(record.contract.events).length;
+    console.log(`golden promoted ← ${record.traceName}`);
+    console.log(`  hash: ${record.hash}`);
+    console.log(`  events: ${events}${record.demo ? " · demo/scripted" : record.url ? ` · ${record.url}` : ""}`);
+    console.log(`  saved: data/golden.json (${record.promotedAt})`);
+  });
+
+golden
+  .command("show")
+  .description("print the current golden baseline (or a note when none is promoted)")
+  .option("--json", "print the full GoldenRecord JSON")
+  .action((opts: { json?: boolean }) => {
+    const record = loadGolden();
+    if (opts.json) {
+      process.stdout.write(`${JSON.stringify(record, null, 2)}\n`);
+      return;
+    }
+    if (!record) {
+      console.log("(no golden promoted yet)");
+      return;
+    }
+    console.log(`golden ← ${record.traceName} (promoted ${record.promotedAt})`);
+    console.log(`  hash: ${record.hash}`);
+    console.log(`  events: ${Object.keys(record.contract.events).join(", ") || "(none)"}`);
+  });
+
+golden
+  .command("check")
+  .description("record a FRESH session (not persisted) and compare its contract to the golden baseline (exit 1 on drift)")
+  .option("--url <url>", "ws://host:port target (or the literal 'demo')")
+  .option("--demo", "check against the bundled fixture")
+  .option("--seconds <n>", "live listen window in seconds (1–30, default 5)")
+  .option("--json", "print the GoldenCheckResult JSON")
+  .action(async (opts: { url?: string; demo?: boolean; seconds?: string; json?: boolean }) => {
+    // Exactly-one rule checks the RAW flags: normalizeTarget collapses
+    // {url, demo} → {demo} which would silently swallow --url.
+    if (opts.url && opts.demo) failUsage("golden check requires exactly one of --url <ws://host:port> or --demo");
+    const target = normalizeTarget(opts.url, opts.demo);
+    if (!target.url && !target.demo) {
+      failUsage("golden check requires exactly one of --url <ws://host:port> or --demo");
+    }
+    const result = await checkGolden({
+      url: target.url,
+      demo: target.demo,
+      seconds: parseSeconds(opts.seconds, 1, 30, "seconds"),
+    });
+    if (opts.json) {
+      process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    } else {
+      const pad = (s: string, n: number): string => (s.length >= n ? s : s + " ".repeat(n - s.length));
+      console.log(`\nGolden check — ${result.target.mode} → ${result.target.url}`);
+      if (result.verdict === "no-golden") {
+        console.log("  (no golden promoted yet) — run: socketproof golden promote <trace>");
+      } else if (result.golden) {
+        console.log(`  golden: ${result.golden.traceName} · hash ${result.golden.hash.slice(0, 12)} · promoted ${result.golden.promotedAt}`);
+      }
+      console.log(`  fresh session: ${result.frames} frame(s) · verdict: ${result.verdict.toUpperCase()}`);
+      if (result.eventsAdded.length) console.log(`  events added: ${result.eventsAdded.join(", ")}`);
+      if (result.eventsRemoved.length) console.log(`  events removed: ${result.eventsRemoved.join(", ")}`);
+      if (result.drift.length) {
+        console.log(`\n  schema drift (${result.drift.length})`);
+        console.log(`  ${pad("event", 16)}${pad("kind", 14)}${pad("path", 24)}detail`);
+        for (const d of result.drift) {
+          console.log(`  ${pad(d.event, 16)}${pad(d.kind, 14)}${pad(d.path, 24)}${d.detail}`);
+        }
+      }
+      printFindings(result.findings, "Golden findings");
+      const tail =
+        result.verdict === "match"
+          ? "\n✓ golden check passed — the live target matches the golden baseline"
+          : result.verdict === "no-golden"
+            ? "\n· no golden baseline yet — nothing to gate on"
+            : `\n✗ golden check drifted — ${result.findings.length} finding(s)`;
+      console.log(tail);
+    }
+    await closeFixture();
+    process.exitCode = result.verdict === "drift" ? 1 : 0;
+  });
+
+// ── replay (v0.2.0) ──────────────────────────────────────────────────────────
+program
+  .command("replay")
+  .description("generate a standalone Node replay script from a trace (prints it, or writes --out)")
+  .argument("<trace>", "trace file (path or name under data/traces)")
+  .option("--out <file>", "write the generated script to this file instead of stdout")
+  .action((trace: string, opts: { out?: string }) => {
+    const script = replayScript(loadTrace(trace), trace); // unknown trace throws → exit 2
+    if (opts.out) {
+      const outPath = resolveOut(opts.out);
+      mkdirSync(dirname(outPath), { recursive: true });
+      writeFileSync(outPath, script);
+      console.log(`replay script written: ${outPath} (${Buffer.byteLength(script)} bytes)`);
+      return;
+    }
+    process.stdout.write(script);
   });
 
 // ── demo ─────────────────────────────────────────────────────────────────────

@@ -54,6 +54,8 @@ Paths: all tool-owned paths resolve via `import.meta.url` (never `process.cwd()`
 | `migrationrehearsal rehearse [dir]` | `--scale <n>`, `--json` | Full rehearsal: summary, manifest, per-step estimate table, rollback table, findings + details, vertical ▇/▓ timeline | 0, 2 |
 | `migrationrehearsal report [dir]` | — | The rehearsal as a standalone Markdown document on stdout | 0, 2 |
 | `migrationrehearsal gate [dir]` | `--max-lock-sec <s>` (default 30), `--baseline <file>` | Exit **1** when any step's estimated write-lock window exceeds the budget or any critical/high finding survives the baseline | 0, 1, 2 |
+| `migrationrehearsal sensitivity [dir]` | `--volumes <list>` (default "20,50,100"), `--budget <sec>`, `--json` | Re-rehearse at several volume percentages (1–6 integers, 5–100) and compare per-step estimated lock windows against the budget: per-volume summary table, per-step lock matrix, scaling cliff. Informational — always exit 0 | 0, 2 |
+| `migrationrehearsal osc [dir]` | `--out <file>`, `--json` | Render the online-migration (OSC) playbook for the risky operations as Markdown on stdout (or `--out`): per-step recipes (CONCURRENTLY / expand-and-contract / NOT VALID / split-transaction) with concrete SQL + notes | 0, 2 |
 | `migrationrehearsal demo` | — | Rehearse the bundled fixture, verify the golden counts, always exit 0 | 0 |
 
 Exit codes: **0** clean / within budget · **1** gate failed · **2** usage error (bad dir, bad scale, bad baseline).
@@ -201,6 +203,8 @@ Down files are sanity-checked, **not rule-audited** — findings never come from
 | POST | `/api/reset` | Back to the bundled demo fixture (scale 1) |
 | GET | `/api/gate?maxLockSec=30` | Gate verdict JSON — `{verdict: "pass"\|"block", budgetMs, worstLockMs, reasons[], offendingSteps[], offendingFindings[]}`; nothing exits server-side |
 | GET | `/api/timeline` | Step timeline data with precomputed bar fractions: `{steps: [{step, durationMs, lockWindowMs, barFrac, lockFrac, label, …}], totals}` |
+| POST | `/api/sensitivity` | `{path?, volumes?, budget?}` → volume sensitivity sweep: re-rehearses the target at each volume pct (`rehearse(dir, pct/100)`) and returns `{volumes: [{scalePct, totalDurationMs, maxLockMs, stepsOverBudget[], gateWouldFail}], perStep[], cliffPct, budgetSec, note}`. `volumes` accepts an array or comma string (1–6 integers, 5–100); `budget` is seconds 1–3600. Bad input → 400 with an actionable message. Read-only — records no history |
+| GET | `/api/osc` | Online-migration playbook for the CURRENT target: `{steps: [{step, ops, recipes: [{op, title, engine, sql[], notes[]}], basedOnFindings[]}], disclaimer}` — deterministic from the report. Read-only — records no history |
 | GET | `/api/history` | Last 8 rehearsals, newest first (`{entries: [{id, at, target, scale, summary, report}]}`) |
 | GET | `/api/export?format=json\|md\|csv` | Download the current report (csv = one row per step) |
 | GET | `/api/docs` | `{markdown, html}` — this document rendered |
@@ -211,12 +215,13 @@ HTML and API responses carry `Cache-Control: no-store`. The port comes from `pro
 
 ## 7. Web UI guide
 
-Six tabs, vanilla JS, no build step, no CDN:
+Seven tabs, vanilla JS, no build step, no CDN:
 
 - **Dashboard** — the *Rehearse a migrations folder* input card (path + volume scale select 100 %/50 %/20 % + **Rehearse** + **Demo fixture**), four stat tiles (steps · findings by severity · worst estimated lock · gate verdict), the stats-manifest table, and risk cards per step (code chip, severity color, statement excerpt, fix recipe, per-step estimate + down verdict), plus `⬇ JSON / ⬇ MD / ⬇ CSV` export buttons.
 - **Timeline** (the showpiece) — a vertical step list where each step renders a horizontal bar: cyan run-time segment + a **hatched red LOCK BAND** proportional to the estimated write-lock window, labelled `~2.4s · locks writes ~2.4s` with `estimated` badges, op/table/rows metadata and the worst-lock step highlighted.
 - **Risks** — severity filter chips and one card per finding (severity-tinted, statement, evidence, fix).
 - **Gate** — budget input (seconds) + **Run gate** → pass/block verdict banner + one card per reason (lock window over budget, surviving critical/high finding).
+- **Sensitivity** — a volume sweep control card (volumes text input, default `20,50,100`, budget seconds, default 30, **Run analysis**) → three stat tiles (scaling cliff · worst lock @ max volume · steps over budget), per-volume summary chips, the per-step estimated lock matrix (one column per volume, red `OVER` badges + ⚑ cliff markers), the honest cost-model note — plus the **online-migration playbook card**: per-step recipe groups (op title, engine chip, fenced SQL block, notes) with a `⧉ Copy playbook (markdown)` button (lazy-loaded from `GET /api/osc`; copy builds the markdown locally).
 - **History** — the last 8 rehearsals (target, scale, time, summary); click to reopen the full report.
 - **Docs** — this file, rendered by the dependency-free Markdown renderer.
 
@@ -231,6 +236,8 @@ Every fetch goes through the `XTransformPort` helper (`?XTransformPort=<port>` o
 | Findings | `rehearse` findings + details | Dashboard risk cards + Risks tab | `findings[]` |
 | Rollback verdicts | `rehearse` rollback table | per-step `down:` chips | `checkRollback()` |
 | Gate | `gate` (exit 1/0) | Gate tab verdict banner | `runGate()` |
+| Volume sensitivity sweep | `sensitivity` (per-volume table + lock matrix + cliff line) | Sensitivity tab stat tiles + chips + lock matrix | `sensitivity()` |
+| OSC playbook | `osc` (Markdown / `--out file`) | Sensitivity tab playbook card + ⧉ copy (markdown) | `oscPlaybook()` |
 | Scale rehearsal | `--scale 0.2` | scale select (100 %/50 %/20 %) | `parseScale()` |
 | JSON report | `rehearse --json` | `GET /api/report` | same JSON |
 | Docs | `docs/DOCS.md` | Docs tab | same file via `/api/docs` |
@@ -290,3 +297,12 @@ One finding per (rule, step) max; id = `Mxxx:<stepFile>`; `docsAnchor` links to 
 **Why does the worst estimated lock belong to 004 and not 003?** The cost model prices rewrites at 200ns/row and index builds at 120ns/row (+50ms). On the same 12M-row table, 2400ms > 1490ms. The index build is the more *famous* incident; the rewrite is the more *expensive* one here.
 
 **Windows/Mac?** Yes — pure Node ≥ 20, no native deps, no database drivers.
+
+## What's new in v0.2.0
+
+Everything below is **additive** — the M-rules, cost model, gate and the demo golden are untouched.
+
+- **Volume sensitivity sweep** — `migrationrehearsal sensitivity [dir] --volumes "20,50,100" [--budget <sec>] [--json]` re-runs the static rehearsal at 1–6 volume percentages (5–100, deduped, sorted) and compares the per-step estimated lock windows against the budget: per-volume summary table (total estimated duration · worst lock · steps over budget), the per-step lock matrix (one column per volume, with the per-step cliff), and the **scaling cliff** line — the first volume whose worst estimated lock window exceeds the budget. Informational: always exit 0. Engine module: `src/engine/sensitivity.ts` (`parseVolumes`, `sensitivity`); the note says it plainly: *the cost model is linear in rows — numbers are estimates*.
+- **Online-migration (OSC) playbook** — `migrationrehearsal osc [dir] [--out <file>] [--json]` turns a report into deterministic, engine-specific recipes for the risky ops: non-concurrent index builds → `CREATE INDEX CONCURRENTLY` / `ALGORITHM=INPLACE, LOCK=NONE` (+ gh-ost / pt-osc notes), type changes → expand-and-contract with a batched backfill and rename swap, `SET NOT NULL` → `CHECK … NOT VALID` → `VALIDATE CONSTRAINT` → metadata-only `SET NOT NULL`, un-validated foreign keys → `NOT VALID` + `VALIDATE CONSTRAINT`, long DDL transactions → one statement per transaction. Recipes carry the real table/column/index/constraint names (recovered with the same tolerant recognizer) and the step's finding ids as `basedOnFindings`. Markdown on stdout or `--out <file>`; ends with the disclaimer: *Generic online-migration templates — validate on staging against your engine version.*
+- **HTTP API** — `POST /api/sensitivity` (`{path?, volumes?, budget?}`, 400 on bad volumes/budget) and `GET /api/osc`; both read-only (no history entries), both adopt/serve the **current** target exactly like `/api/rehearse` and `/api/timeline` do. The `/api/*` 404 hint lists both.
+- **Web UI** — new **Sensitivity** tab (after Gate): control card (volumes input pre-filled `20,50,100`, budget seconds default 30, **Run analysis**), three stat tiles (scaling cliff · worst lock @ max volume · steps over budget), per-volume summary chips, the per-step lock matrix with red `OVER` badges + ⚑ cliff markers, the note — and the OSC playbook card with per-step recipe groups (engine chip + fenced SQL + notes) and a `⧉ Copy playbook (markdown)` button. Version badge/footer bumped to **v0.2.0**.

@@ -1,6 +1,6 @@
 {
   "name": "migrationrehearsal",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A static migration rehearsal simulator — walks SQL migration steps against a prod-shape stats manifest, detects dangerous operations, estimates durations and write-lock windows, rehearses rollbacks and gates on a downtime budget; CLI + web UI with full parity.",
   "type": "module",
   "license": "MIT",

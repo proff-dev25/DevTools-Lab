@@ -8,7 +8,7 @@ import express from "express";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join, resolve } from "node:path";
-import { buildTimeline, getVersion, parseScale, rehearse, reportToCsv, reportToMarkdown, runGate } from "../engine/index";
+import { buildTimeline, getVersion, oscPlaybook, parseVolumes, parseScale, rehearse, reportToCsv, reportToMarkdown, runGate, sensitivity } from "../engine/index";
 import { renderMarkdown } from "../md";
 import type { RehearsalReport } from "../engine/types";
 
@@ -221,6 +221,60 @@ app.get(
   }),
 );
 
+// Volume sensitivity sweep — re-rehearses the CURRENT target at several volumes;
+// read-only analysis, records NO history (like the timeline).
+app.post(
+  "/api/sensitivity",
+  h((req, res) => {
+    const body = (req.body ?? {}) as { path?: unknown; volumes?: unknown; budget?: unknown };
+    if (body.path !== undefined) {
+      // User pointed the sweep at a migrations folder — validate, then adopt it (same as /api/rehearse).
+      try {
+        lastTargetDir = resolveTargetInput(body.path);
+      } catch (err) {
+        res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+        return;
+      }
+    }
+    let volumes: number[];
+    try {
+      volumes = parseVolumes(body.volumes);
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+      return;
+    }
+    let budget: number | null = null;
+    if (body.budget !== undefined) {
+      const n = typeof body.budget === "number" ? body.budget : Number(body.budget);
+      if (!Number.isFinite(n) || n <= 0 || n > 3600) {
+        res.status(400).json({ error: "invalid budget — use a number of seconds between 1 and 3600" });
+        return;
+      }
+      budget = n;
+    }
+    try {
+      res.json(sensitivity(lastTargetDir ?? FIXTURE_DIR, volumes, budget));
+    } catch (err) {
+      // Bad target contents (invalid tables.json, unreadable steps) — actionable 400.
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  }),
+);
+
+// Online-migration playbook for the CURRENT target — read-only, records no history.
+app.get(
+  "/api/osc",
+  h((_req, res) => {
+    const dir = lastTargetDir ?? FIXTURE_DIR; // mirror how runRehearsal() resolves the current target
+    try {
+      const report = lastReport && lastReport.meta.dir === dir ? lastReport : rehearse(dir, lastTargetScale);
+      res.json(oscPlaybook(report));
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  }),
+);
+
 // Report export — download the current report as JSON, Markdown or CSV.
 app.get(
   "/api/export",
@@ -275,7 +329,7 @@ app.use(express.static(UI_DIR));
 app.use("/api", (_req, res) => {
   res.status(404).json({
     error: "not found",
-    hint: "try /api/health, /api/report, POST /api/rehearse, POST /api/reset, /api/gate?maxLockSec=30, /api/timeline, /api/history, /api/export?format=json|md|csv, /api/docs",
+    hint: "try /api/health, /api/report, POST /api/rehearse, POST /api/reset, /api/gate?maxLockSec=30, /api/timeline, POST /api/sensitivity, /api/osc, /api/history, /api/export?format=json|md|csv, /api/docs",
   });
 });
 

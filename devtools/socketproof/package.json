@@ -1,6 +1,6 @@
 {
   "name": "socketproof",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Your WebSocket layer has zero tests. Fix that. Records real WS sessions into replayable traces, infers per-event payload contracts, asserts live servers, chaos-replays disconnects/dupes/reorder/slow/flood and runs scripted scenarios — CLI + web UI with full parity.",
   "type": "module",
   "license": "MIT",

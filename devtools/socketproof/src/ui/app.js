@@ -1,5 +1,5 @@
 /* SocketProof UI — vanilla SPA. No build step, no CDNs, no dependencies.
- * Tabs: Dashboard | Trace | Chaos | Scenarios | Diff | History | Docs.
+ * Tabs: Dashboard | Trace | Chaos | Scenarios | Diff | Golden | History | Docs.
  * Every long op goes through the server API (the browser never opens a
  * WebSocket itself — gateway parity by construction).
  */
@@ -30,10 +30,11 @@
     traceDetail: null,
     scenarios: null,
     diff: null,
+    golden: null,
     history: null,
     docs: null,
     busy: false,
-    loaded: { dashboard: false, trace: false, chaos: false, scenarios: false, diff: false, history: false, docs: false },
+    loaded: { dashboard: false, trace: false, chaos: false, scenarios: false, diff: false, golden: false, history: false, docs: false },
   };
 
   const $ = (sel) => document.querySelector(sel);
@@ -43,6 +44,7 @@
     chaos: $("#pane-chaos"),
     scenarios: $("#pane-scenarios"),
     diff: $("#pane-diff"),
+    golden: $("#pane-golden"),
     history: $("#pane-history"),
     docs: $("#pane-docs"),
   };
@@ -134,6 +136,13 @@
       panes.diff.innerHTML = skeletons(2, true);
       await refreshTraces();
       return renderDiff();
+    }
+    if (tab === "golden") {
+      state.loaded.golden = true;
+      panes.golden.innerHTML = skeletons(3, true);
+      const g = await api("/api/golden");
+      state.golden = g;
+      return renderGolden();
     }
     if (tab === "history") {
       state.loaded.history = true;
@@ -240,7 +249,7 @@
       (last
         ? '<div class="card"><h2 class="card-title">Last verdict — ' + esc(last.kind) + " · " + esc(last.at) + '</h2><div class="subtle" style="margin-bottom:10px">' + esc(last.target) + " · " + esc(last.summary) + "</div>" +
           findingsHtml(findings, "Findings") +
-          '<div style="margin-top:12px"><button class="btn ghost" id="btn-export-json" type="button">⬇ export JSON</button> <button class="btn ghost" id="btn-export-md" type="button">⬇ export MD</button></div></div>'
+          '<div style="margin-top:12px"><button class="btn ghost" id="btn-export-json" type="button">⬇ export JSON</button> <button class="btn ghost" id="btn-export-md" type="button">⬇ export MD</button> <button class="btn ghost" id="btn-export-csv" type="button">⬇ export CSV</button></div></div>'
         : '<div class="empty">No verdict yet — hit “● Record” (demo is pre-selected), then “✓ Check contract” or “▶ Run scenarios”.</div>') +
       "</div>";
 
@@ -332,6 +341,8 @@
     if (exJ) exJ.addEventListener("click", () => download("/api/export?format=json", "socketproof-verdict.json"));
     const exM = $("#btn-export-md");
     if (exM) exM.addEventListener("click", () => download("/api/export?format=md", "socketproof-verdict.md"));
+    const exC = $("#btn-export-csv");
+    if (exC) exC.addEventListener("click", () => download("/api/export?format=csv", "socketproof-verdict.csv"));
   }
 
   function checkTableHtml(res) {
@@ -642,6 +653,200 @@
         btn.disabled = false;
       }
     });
+  }
+
+  // ── golden tab (v0.2.0) ───────────────────────────────────────────────────
+  function goldenTraceOptions(traces, selected) {
+    if (!traces || !traces.length) return '<option value="">(no traces yet — record one first)</option>';
+    return (
+      '<option value="">— pick a trace —</option>' +
+      traces
+        .map(
+          (t) =>
+            '<option value="' + esc(t.name) + '"' + (t.name === selected ? " selected" : "") + ">" +
+            esc(t.name) + " (" + t.frameCount + " frames)</option>",
+        )
+        .join("")
+    );
+  }
+
+  function renderGoldenStatus() {
+    const host = $("#golden-status");
+    if (!host) return;
+    const g = state.golden && state.golden.golden;
+    if (!g) {
+      host.innerHTML =
+        '<h2 class="card-title">Golden status</h2><div class="empty" style="padding:22px">(no golden promoted yet)</div>' +
+        '<div class="subtle" style="margin-top:10px">Promote a recorded trace below — its inferred contract becomes the baseline.</div>';
+      return;
+    }
+    const eventCount = g.contract && g.contract.events ? Object.keys(g.contract.events).length : 0;
+    host.innerHTML =
+      '<h2 class="card-title">Golden status</h2>' +
+      '<div class="finding-head"><span class="kind-badge">baseline</span><span class="finding-title">' + esc(g.traceName) + "</span>" +
+      (g.demo ? '<span class="chip pass">demo/scripted</span>' : "") +
+      "</div>" +
+      '<div class="subtle" style="margin-top:8px">promoted ' + esc(g.promotedAt) + "</div>" +
+      '<div class="subtle">hash ' + esc(String(g.hash || "").slice(0, 12)) + " · " + eventCount + " event(s): " +
+      esc(Object.keys((g.contract && g.contract.events) || {}).join(", ") || "(none)") + "</div>" +
+      contractHtml(g.contract || { events: {}, raw: { count: 0, schema: { type: "unknown" } } });
+  }
+
+  function renderGolden() {
+    const g = state.golden || {};
+    const traces = g.traces || [];
+    panes.golden.innerHTML =
+      '<div class="toolbar"><div><h2 class="h-title">Golden baseline</h2><div class="subtle">promote one trace\u2019s contract to the golden spec — then check any live target against it</div></div>' +
+      '<button class="btn ghost" id="golden-refresh" type="button">↻ Refresh</button></div>' +
+      '<div class="stats">' +
+      '<div class="card stat total" id="golden-status"></div>' +
+      '<div class="card"><h2 class="card-title">Promote</h2><div class="target-row">' +
+      '<select id="golden-trace" class="target-select" style="flex:1 1 220px" aria-label="Trace to promote">' + goldenTraceOptions(traces, state.selectedTrace) + "</select>" +
+      '<button class="btn" id="btn-golden-promote" type="button">★ Promote to golden</button>' +
+      "</div>" +
+      '<div class="subtle" style="margin-top:8px">Overwrites data/golden.json — the promoted contract is the one new persisted artifact.</div>' +
+      "</div>" +
+      '<div class="card"><h2 class="card-title">Check against golden</h2><div class="target-row">' +
+      '<select id="golden-mode" class="target-select" aria-label="Check mode"><option value="demo">Demo</option><option value="url">ws:// URL</option></select>' +
+      '<input id="golden-url" class="target-input" style="flex:1 1 180px" type="text" placeholder="ws://host:port (mode: ws:// URL)" aria-label="Golden check target URL" />' +
+      '<input id="golden-seconds" class="target-input" style="flex:0 0 90px" type="text" value="5" aria-label="Golden check seconds" />' +
+      '<button class="btn" id="btn-golden-check" type="button">✓ Run golden check</button>' +
+      "</div></div>" +
+      "</div>" +
+      '<div id="golden-check-result"><div class="empty">Run a golden check: a FRESH session (never persisted as a trace) is compared to the baseline — missing events (G001), unexpected events (G002), schema drift (G003).</div></div>' +
+      '<div class="card" style="margin-top:14px"><h2 class="card-title">Replay script</h2><div class="target-row">' +
+      '<select id="replay-trace" class="target-select" style="flex:1 1 220px" aria-label="Trace to replay">' + goldenTraceOptions(traces, state.selectedTrace) + "</select>" +
+      '<button class="btn ghost" id="btn-replay-show" type="button">⇊ Show replay script</button>' +
+      "</div>" +
+      '<div id="replay-result" style="margin-top:10px"></div></div>';
+
+    $("#golden-refresh").addEventListener("click", async () => {
+      panes.golden.innerHTML = skeletons(3, true);
+      state.golden = await api("/api/golden");
+      renderGolden();
+    });
+
+    $("#btn-golden-promote").addEventListener("click", async () => {
+      const trace = $("#golden-trace").value;
+      if (!trace) return toast("Pick a trace to promote first", "err");
+      const btn = $("#btn-golden-promote");
+      btn.disabled = true;
+      try {
+        const res = await post("/api/golden/promote", { trace });
+        state.golden.golden = res.golden;
+        state.selectedTrace = trace;
+        renderGoldenStatus();
+        toast("Golden promoted ← " + trace, "ok");
+      } catch (e) {
+        toast("Promote failed: " + e.message, "err");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $("#btn-golden-check").addEventListener("click", async () => {
+      const mode = $("#golden-mode").value;
+      const url = $("#golden-url").value.trim();
+      const secondsRaw = $("#golden-seconds").value.trim();
+      const seconds = secondsRaw === "" ? undefined : Number(secondsRaw);
+      if (seconds !== undefined && (!Number.isInteger(seconds) || seconds < 1 || seconds > 30)) {
+        return toast("Seconds must be an integer between 1 and 30", "err");
+      }
+      const target = mode === "demo" ? { demo: true } : url ? { url } : null;
+      if (!target) return toast("Enter a ws:// URL (or switch mode to Demo)", "err");
+      const btn = $("#btn-golden-check");
+      btn.disabled = true;
+      $("#golden-check-result").innerHTML = skeletons(2, true);
+      try {
+        const res = await post("/api/golden/check", { ...target, seconds });
+        $("#golden-check-result").innerHTML = goldenCheckHtml(res);
+        toast("Golden check: " + res.verdict, res.verdict === "match" ? "ok" : res.verdict === "drift" ? "err" : "");
+      } catch (e) {
+        toast("Golden check failed: " + e.message, "err");
+        $("#golden-check-result").innerHTML = '<div class="empty">Golden check did not run — see toast.</div>';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $("#btn-replay-show").addEventListener("click", async () => {
+      const trace = $("#replay-trace").value;
+      if (!trace) return toast("Pick a trace to replay first", "err");
+      const btn = $("#btn-replay-show");
+      btn.disabled = true;
+      try {
+        const res = await api("/api/replay/" + encodeURIComponent(trace));
+        $("#replay-result").innerHTML =
+          '<div class="subtle" style="margin-bottom:8px">' + esc(res.filename) + " — run it with: node " + esc(res.filename) + ' (needs your own <code>ws</code> install)</div>' +
+          '<pre class="code" id="replay-script" style="max-height:420px">' + esc(res.script) + "</pre>" +
+          '<button class="btn ghost" id="btn-replay-copy" type="button" style="margin-top:10px">⧉ Copy</button>';
+        $("#btn-replay-copy").addEventListener("click", () => copyText($("#replay-script").textContent, $("#btn-replay-copy")));
+      } catch (e) {
+        toast("Replay failed: " + e.message, "err");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    renderGoldenStatus();
+  }
+
+  function goldenCheckHtml(res) {
+    const banner =
+      res.verdict === "match"
+        ? '<div class="verdict ok">✓ match — fresh session honors the golden baseline (' + res.frames + " frames · " + esc(res.target.mode) + " → " + esc(res.target.url) + ")</div>"
+        : res.verdict === "drift"
+          ? '<div class="verdict bad">✗ drift — ' + (res.eventsRemoved || []).length + " missing · " + (res.eventsAdded || []).length + " added · " + (res.drift || []).length + " schema drift · vs " + esc(res.golden && res.golden.traceName || "golden") + "</div>"
+          : '<div class="verdict warn">⚠ no-golden — nothing promoted yet; promote a trace first, then re-check</div>';
+    if (res.verdict === "no-golden") return banner;
+    const drift = (res.drift || [])
+      .map((d) => "<tr><td class=\"mono\">" + esc(d.event) + '</td><td><span class="kind-badge">' + esc(d.kind) + '</span></td><td class="mono">' + esc(d.path) + '</td><td class="dim">' + esc(d.detail) + "</td></tr>")
+      .join("");
+    const lists =
+      '<div class="finding-head" style="margin-bottom:6px"><span class="kind-badge">added</span><span class="subtle">' + esc((res.eventsAdded || []).join(", ") || "—") + "</span></div>" +
+      '<div class="finding-head" style="margin-bottom:10px"><span class="kind-badge out">removed</span><span class="subtle">' + esc((res.eventsRemoved || []).join(", ") || "—") + "</span></div>";
+    return (
+      '<div class="card"><h2 class="card-title">Golden check — ' + esc(res.target.mode) + " → " + esc(res.target.url) + '</h2><div class="subtle" style="margin-bottom:10px">golden hash ' +
+      esc(res.golden && res.golden.hash ? String(res.golden.hash).slice(0, 12) : "?") + " · fresh session " + res.frames + ' frames</div>' +
+      banner + lists +
+      (drift
+        ? '<h3 class="card-title">Schema drift</h3><div class="scroll-x"><table class="matrix"><thead><tr><th>event</th><th>kind</th><th>path</th><th>detail</th></tr></thead><tbody>' + drift + "</tbody></table></div>"
+        : '<div class="empty" style="padding:18px">No schema drift.</div>') +
+      findingsHtml(res.findings, "Golden findings") +
+      "</div>"
+    );
+  }
+
+  function copyText(text, btn) {
+    const done = () => {
+      if (!btn) return;
+      const old = btn.textContent;
+      btn.textContent = "✓ Copied";
+      setTimeout(() => {
+        btn.textContent = old;
+      }, 1600);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, () => copyFallback(text, done));
+    } else {
+      copyFallback(text, done);
+    }
+  }
+
+  function copyFallback(text, done) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand("copy");
+      done();
+    } catch (e) {
+      toast("Copy failed — select the script manually", "err");
+    }
+    ta.remove();
   }
 
   // ── history tab ───────────────────────────────────────────────────────────

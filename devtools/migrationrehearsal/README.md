@@ -6,7 +6,7 @@
 ![bun](https://img.shields.io/badge/bun-tested-f472b6)
 ![golden](https://img.shields.io/badge/golden-7%20steps%20%C2%B7%207%20findings-22d3ee)
 
-**A static migration rehearsal & downtime gate.**
+**A static migration rehearsal & downtime gate.** Current release: **v0.2.0** — new: volume sensitivity sweep + online-migration (OSC) playbook.
 
 MigrationRehearsal walks your SQL migration steps against a prod-shape stats manifest (`tables.json`: per-table rows + avg row bytes), detects dangerous operations, estimates durations and write-lock windows at (optionally scaled) prod volume, rehearses rollbacks statically, and gates on a downtime budget — from one CLI and one web UI with full parity.
 
@@ -32,6 +32,8 @@ bun run cli -- rehearse fixtures/demo-db     # 7 steps · 7 findings: 1 critical
 bun run cli -- snapshot fixtures/demo-db     # validate tables.json + list the steps
 bun run cli -- report fixtures/demo-db       # Markdown report on stdout
 bun run cli -- gate fixtures/demo-db --max-lock-sec 30    # exit 1 — gate works
+bun run cli -- sensitivity fixtures/demo-db --budget 1    # volume sweep · scaling cliff at 50 %
+bun run cli -- osc fixtures/demo-db                       # online-migration playbook (Markdown)
 bun run demo                                 # rehearse + verify the golden counts
 PORT=3114 bun src/server/index.ts            # web UI → http://localhost:3114
 ```
@@ -52,7 +54,9 @@ PORT=3114 bun src/server/index.ts            # web UI → http://localhost:3114
 - **Findings M001–M008** — stable ids (`Mxxx:<stepFile>`), severity-scored, each proven by the fixture
 - **Rollback rehearsal** — absent / plausible / implausible verdicts with op-specific sanity checks
 - **Downtime-budget gate** — `gate --max-lock-sec 30 --baseline <file>` (cronatlas baseline format) exits 1 on budget blowouts or surviving critical/high findings
-- **Web UI** — Dashboard (input card + stat tiles + manifest + risk cards), Timeline (hatched LOCK BAND bars), Risks, Gate, History (last 8), Docs — no build step, no CDNs
+- **Volume sensitivity sweep (v0.2.0)** — `sensitivity [dir] --volumes "20,50,100" --budget <sec>` re-rehearses at 1–6 volume percentages and finds the **scaling cliff**: the first volume whose worst estimated lock window exceeds the budget (per-step lock matrix included; informational, exit 0)
+- **Online-migration playbook (v0.2.0)** — `osc [dir] [--out <file>]` renders deterministic, engine-specific recipes (CONCURRENTLY, expand-and-contract, NOT VALID → VALIDATE, split transactions) for every risky op, with concrete SQL and staging-first disclaimer
+- **Web UI** — Dashboard (input card + stat tiles + manifest + risk cards), Timeline (hatched LOCK BAND bars), Risks, Gate, **Sensitivity (v0.2.0: volume sweep + OSC playbook card with ⧉ copy-as-markdown)**, History (last 8), Docs — no build step, no CDNs
 
 ## CLI
 
@@ -62,6 +66,8 @@ PORT=3114 bun src/server/index.ts            # web UI → http://localhost:3114
 | `rehearse [dir]` | `--scale <n>`, `--json` | 0 / 2 |
 | `report [dir]` | — | 0 / 2 |
 | `gate [dir]` | `--max-lock-sec <s>` (default 30), `--baseline <file>` | 0 / 1 / 2 |
+| `sensitivity [dir]` | `--volumes <list>` (default "20,50,100"), `--budget <sec>`, `--json` | 0 / 2 |
+| `osc [dir]` | `--out <file>`, `--json` | 0 / 2 |
 | `demo` | — | 0 |
 
 `[dir]` accepts a wrapped folder (`migrations/` + `tables.json`) or the migrations folder itself (manifest in the dir or its parent). Relative paths resolve against the package root; absolute paths rehearse any folder on this machine.
@@ -76,6 +82,8 @@ The Dashboard input card (or `POST /api/rehearse {"path": "…", "scale": 0.2}`)
 - **Report export** — `⬇ JSON / ⬇ MD / ⬇ CSV` downloads (`GET /api/export?format=json|md|csv`; CSV is one row per step)
 - **Timeline API** — `GET /api/timeline` precomputes bar + LOCK BAND fractions for the UI
 - **Gate API** — `GET /api/gate?maxLockSec=30` returns the verdict as JSON (nothing exits server-side)
+- **Sensitivity API (v0.2.0)** — `POST /api/sensitivity {volumes?, budget?, path?}` returns the volume sweep + scaling cliff as JSON (read-only, no history)
+- **OSC API (v0.2.0)** — `GET /api/osc` returns the online-migration playbook for the current target as JSON (read-only, no history)
 
 ## Learn more
 

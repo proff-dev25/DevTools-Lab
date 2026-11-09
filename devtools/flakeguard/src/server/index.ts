@@ -3,12 +3,13 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join, resolve } from "node:path";
 import { detectAndParse, toRunRecords } from "../engine/ingest";
-import { appendRuns, loadQuarantine, savePolicy, saveQuarantine, saveState } from "../engine/store";
+import { appendRuns, loadQuarantine, loadRuns, savePolicy, saveQuarantine, saveState } from "../engine/store";
 import {
   DATA_DIR,
   FIXTURE_DIR,
   applyQuarantine,
   buildCurrentSnapshot,
+  buildTrends,
   ensureFixtureState,
   ingestPaths,
   restoreFixtureState,
@@ -297,6 +298,46 @@ app.get(
   }),
 );
 
+// v0.2 — weekly flake trends: buckets, top offenders, regressions, waste.
+// Read-only — like every read endpoint it does NOT record ingest history.
+app.get(
+  "/api/trends",
+  h((_req, res) => {
+    const snapshot = currentSnapshot();
+    const runs = loadRuns(DATA_DIR);
+    res.json(buildTrends(runs, snapshot.tests, new Date()));
+  }),
+);
+
+// v0.2 — CI gate over HTTP: mirrors `flakeguard gate --max-score N` exactly
+// (default 50, 0–100 validated). Read-only — no history recorded.
+app.get(
+  "/api/gate",
+  h((req, res) => {
+    const raw = req.query["max-score"];
+    const rawStr = raw === undefined ? "50" : Array.isArray(raw) ? String(raw[0]) : String(raw);
+    const n = Number(rawStr);
+    if (!Number.isFinite(n) || n < 0 || n > 100) {
+      res.status(400).json({
+        error: `invalid max-score "${rawStr}" — use a number between 0 and 100, e.g. /api/gate?max-score=50 (same as CLI: flakeguard gate --max-score 50)`,
+      });
+      return;
+    }
+    const snapshot = currentSnapshot();
+    const ledger = loadQuarantine(DATA_DIR);
+    const nowMs = Date.now();
+    const failing = snapshot.tests.filter((t) => t.state !== "quarantined" && t.score > n);
+    const expired = ledger.filter((e) => isExpiredEntry(e, nowMs));
+    res.json({
+      ok: failing.length === 0 && expired.length === 0,
+      maxScore: n,
+      checkedAt: new Date().toISOString(),
+      failing: failing.map((t) => ({ testKey: t.testKey, score: t.score, state: t.state, owner: t.owner })),
+      expiredQuarantines: expired.map((e) => ({ testKey: e.testKey, expiresAt: e.expiresAt })),
+    });
+  }),
+);
+
 function sendIndex(res: express.Response): void {
   let html = readFileSync(join(UI_DIR, "index.html"), "utf8");
   html = html.split("__XT_PORT__").join(String(PORT));
@@ -316,7 +357,7 @@ app.use(express.static(UI_DIR));
 app.use("/api", (_req, res) => {
   res.status(404).json({
     error: "not found",
-    hint: "try /api/health, /api/report, /api/tests, /api/heatmap, /api/quarantine, POST /api/quarantine/apply, /api/owners, /api/policy, POST /api/ingest, POST /api/reset, /api/history, /api/export?format=json|md|csv, /api/docs",
+    hint: "try /api/health, /api/report, /api/tests, /api/heatmap, /api/quarantine, POST /api/quarantine/apply, /api/owners, /api/policy, POST /api/ingest, POST /api/reset, /api/history, /api/export?format=json|md|csv, /api/trends, /api/gate?max-score=N, /api/docs",
   });
 });
 
