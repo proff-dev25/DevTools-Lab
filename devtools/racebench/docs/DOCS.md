@@ -301,3 +301,18 @@ direction-flip: it must always report 2 pass · 2 fail.
 ## License
 
 MIT — see `LICENSE`. Copyright (c) 2026 Anik Paul.
+
+## Race any API from the UI
+
+The Scenarios tab has a **Race any API** card:
+
+1. Set the target **base URL** (local port or any reachable API).
+2. Edit the **scenario suite JSON** (prefilled with the bundled demo suite — keep the shape:
+   `setup[]` → `fire{count, request}` → `verify{request, field}` → `invariant{kind, …}`).
+3. Press **▶ Run suite** — the worker-pool burst runner fires the parallel requests and evaluates
+   your invariants (exact-count / at-most / monotonic / uniqueness). **Reset to demo** restores the
+   bundled suite.
+
+- API: `POST /api/run` accepts a full `suite`, a `suitePath` (suite JSON on disk), and/or a
+  `baseUrl` override, plus the existing `scenarios` subset filter. Invalid input → 400 with an actionable message. `GET /api/suite` returns the raw bundled suite for editor prefill.
+- CLI parity: `racebench run --config /path/to/suite.json --base-url http://host:port` runs the same engine.

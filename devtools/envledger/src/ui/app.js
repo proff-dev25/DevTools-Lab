@@ -113,6 +113,16 @@
       "</div>" +
       '<button class="btn" id="rescan" type="button">↻ Re-scan</button>' +
       "</div>" +
+      '<div class="card target-card">' +
+      '<h3 class="card-title">Analyze any project</h3>' +
+      '<div class="subtle" style="margin-bottom:8px">Point EnvLedger at any project folder on this machine (absolute path, or relative to the EnvLedger root) to audit its env-var contract — same engine as the CLI.</div>' +
+      '<div class="target-row">' +
+      '<input id="target-path" class="target-input" type="text" spellcheck="false" placeholder="/home/z/my-project/devtools/pageproof" aria-label="Project folder to analyze" />' +
+      '<button class="btn" id="analyze" type="button">Analyze</button>' +
+      '<button class="btn ghost" id="scan-demo" type="button" title="Return to the bundled demo fixture">Demo fixture</button>' +
+      "</div>" +
+      '<div id="target-status" class="subtle" role="status"></div>' +
+      "</div>" +
       '<div class="stats">' +
       statCard("", "Total findings", s.total) +
       statCard("critical", "Critical", s.bySeverity.critical) +
@@ -139,6 +149,85 @@
 
     const btn = $("#rescan");
     if (btn) btn.addEventListener("click", onRescan);
+    const analyze = $("#analyze");
+    if (analyze) analyze.addEventListener("click", onAnalyze);
+    const demo = $("#scan-demo");
+    if (demo) demo.addEventListener("click", onScanDemo);
+    const input = $("#target-path");
+    if (input) input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") onAnalyze();
+    });
+  }
+
+  function applyReport(report) {
+    state.report = report;
+    state.loaded.dashboard = true;
+    state.loaded.findings = true;
+    // Codegen output depends on the report — invalidate the cache.
+    state.codegen = null;
+    state.loaded.codegen = false;
+    setVersion(report.meta.version);
+    renderDashboard(report);
+    renderFindings(report);
+  }
+
+  async function scanTarget(body, statusText) {
+    const analyze = $("#analyze");
+    const demo = $("#scan-demo");
+    const status = $("#target-status");
+    if (analyze) analyze.disabled = true;
+    if (demo) demo.disabled = true;
+    if (status) status.textContent = statusText;
+    try {
+      const report = await api("/api/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      applyReport(report);
+      if (status) status.textContent = "✓ scanned " + report.meta.dir + " — " + report.stats.total + " finding(s)";
+      showError(false);
+    } catch (err) {
+      if (status) status.textContent = "✗ " + (err && err.message ? err.message : "scan failed");
+      showError(true);
+    } finally {
+      if (analyze) analyze.disabled = false;
+      if (demo) demo.disabled = false;
+    }
+  }
+
+  async function onAnalyze() {
+    const input = $("#target-path");
+    const path = input && input.value ? input.value.trim() : "";
+    if (!path) {
+      const status = $("#target-status");
+      if (status) status.textContent = "✗ enter a project folder path first";
+      return;
+    }
+    await scanTarget({ path }, "scanning…");
+  }
+
+  async function onScanDemo() {
+    const input = $("#target-path");
+    if (input) input.value = "";
+    const status = $("#target-status");
+    if (status) status.textContent = "restoring demo fixture…";
+    const analyze = $("#analyze");
+    const demo = $("#scan-demo");
+    if (analyze) analyze.disabled = true;
+    if (demo) demo.disabled = true;
+    try {
+      const report = await api("/api/scan/reset", { method: "POST" });
+      applyReport(report);
+      if (status) status.textContent = "✓ demo fixture restored — " + report.stats.total + " finding(s)";
+      showError(false);
+    } catch (err) {
+      if (status) status.textContent = "✗ " + (err && err.message ? err.message : "reset failed");
+      showError(true);
+    } finally {
+      if (analyze) analyze.disabled = false;
+      if (demo) demo.disabled = false;
+    }
   }
 
   async function onRescan() {
@@ -146,15 +235,7 @@
     if (btn) btn.disabled = true;
     try {
       const report = await api("/api/scan", { method: "POST" });
-      state.report = report;
-      state.loaded.dashboard = true;
-      state.loaded.findings = true;
-      // Codegen output depends on the report — invalidate the cache.
-      state.codegen = null;
-      state.loaded.codegen = false;
-      setVersion(report.meta.version);
-      renderDashboard(report);
-      renderFindings(report);
+      applyReport(report);
       showError(false);
     } catch (err) {
       showError(true);

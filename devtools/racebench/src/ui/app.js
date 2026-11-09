@@ -73,8 +73,94 @@
 
     panel.innerHTML = "";
     panel.appendChild(fixtureCard(fixture));
+    panel.appendChild(customRaceCard());
     panel.appendChild(scenarioListCard(suite));
     loaded.scenarios = true;
+  }
+
+  /* ---------- Race any API (custom suite editor) ---------- */
+  function customRaceCard() {
+    const card = el("div", "card");
+    const head = el("div", "row spread");
+    head.appendChild(el("h2", "scenario-name", "Race any API"));
+    card.appendChild(head);
+    card.appendChild(
+      el(
+        "div",
+        "muted",
+        "Point RaceBench at any API on this machine or the internet: set the base URL and edit the scenario suite below (prefilled with the bundled demo suite). Same engine and invariants as the CLI.",
+      ),
+    );
+
+    const row = el("div", "row");
+    row.style.marginTop = "10px";
+    const url = el("input", "text-input");
+    url.id = "custom-base-url";
+    url.spellcheck = false;
+    url.placeholder = "http://127.0.0.1:3113";
+    url.setAttribute("aria-label", "Target API base URL");
+    const runBtn = el("button", "btn primary", "▶ Run suite");
+    const resetBtn = el("button", "btn small", "Reset to demo");
+    runBtn.style.marginLeft = "8px";
+    resetBtn.style.marginLeft = "8px";
+    row.append(url, runBtn, resetBtn);
+    card.appendChild(row);
+
+    const ta = document.createElement("textarea");
+    ta.id = "custom-suite-json";
+    ta.className = "suite-editor";
+    ta.spellcheck = false;
+    ta.rows = 14;
+    ta.setAttribute("aria-label", "Scenario suite JSON");
+    card.appendChild(ta);
+
+    const status = el("div", "mono dim");
+    status.id = "custom-suite-status";
+    status.style.marginTop = "8px";
+    card.appendChild(status);
+
+    // prefill: base URL + raw bundled suite (full fidelity, incl. setup/verify)
+    get("/api/suite")
+      .then((raw) => {
+        if (!url.value) url.value = raw.baseUrl || "";
+        ta.value = JSON.stringify(raw, null, 2);
+      })
+      .catch(() => {
+        status.textContent = "could not prefill from the bundled suite — paste your own suite JSON";
+      });
+
+    runBtn.addEventListener("click", async () => {
+      const statusEl = $("#custom-suite-status");
+      let suite;
+      try {
+        suite = JSON.parse(ta.value);
+      } catch (err) {
+        statusEl.textContent = "✗ suite JSON is not valid: " + err.message;
+        return;
+      }
+      if (url.value.trim()) suite.baseUrl = url.value.trim();
+      runBtn.disabled = true;
+      statusEl.textContent = "running suite…";
+      try {
+        const report = await post("/api/run", { suite });
+        statusEl.textContent = "✓ done — " + report.stats.pass + " pass · " + report.stats.fail + " fail · " + report.stats.error + " error";
+        renderResults(report);
+        loaded.results = true;
+        activate("results");
+      } catch (err) {
+        statusEl.textContent = "✗ " + (err && err.message ? err.message : "run failed");
+      } finally {
+        runBtn.disabled = false;
+      }
+    });
+
+    resetBtn.addEventListener("click", () => {
+      url.value = "";
+      loaded.scenarios = false;
+      loadScenarios().catch(() => {});
+    });
+
+    return card;
   }
 
   function fixtureCard(fixture) {

@@ -373,3 +373,16 @@ button.btn.small { font-size: 12px; padding: 4px 10px; }
   .result-header .stats { margin-left: 0; width: 100%; }
   .summary-strip .meta { margin-left: 0; width: 100%; }
 }
+
+/* ── Custom API target form ──────────────────────────────── */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; }
+.field span { color: var(--muted, #94a3b8); letter-spacing: .02em; }
+.field input, .field select {
+  background: var(--bg, #0b1220); color: inherit;
+  border: 1px solid rgba(148, 163, 184, .25); border-radius: 8px;
+  padding: 7px 9px; font: 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  min-height: 34px;
+}
+.field input:focus, .field select:focus { outline: 2px solid rgba(167, 139, 250, .45); outline-offset: 1px; }
+.field input::placeholder { color: rgba(148, 163, 184, .55); }

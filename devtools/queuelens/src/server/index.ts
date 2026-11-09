@@ -6,7 +6,6 @@ import { explainQueue, scan, VERSION } from '../engine/index';
 import { probe } from '../engine/probe';
 import type { QueueLensReport } from '../engine/types';
 import { renderMarkdown } from '../md';
-
 /**
  * QueueLens web UI + JSON API (CLI ⇄ UI parity).
  * Every package-owned path is resolved via import.meta.url — never process.cwd().
@@ -30,6 +29,22 @@ try {
 } catch (err) {
   bootError = err instanceof Error ? err.message : String(err);
   console.warn(`[queuelens] boot scan failed (non-fatal): ${bootError}`);
+}
+
+/**
+ * Resolve a user-supplied scan target (UI "scan any project" input).
+ * Accepts absolute paths and paths relative to the QueueLens package root.
+ * Throws with an actionable message when the target is not a directory.
+ */
+function resolveScanTarget(input: unknown): string {
+  if (typeof input !== 'string' || !input.trim()) {
+    throw new Error('missing "path" in request body — e.g. { "path": "/home/z/my-project/devtools/envledger" }');
+  }
+  const raw = input.trim();
+  const abs = path.resolve(raw.startsWith('/') ? raw : path.join(PKG_ROOT, raw));
+  if (!fs.existsSync(abs)) throw new Error(`scan target does not exist: ${abs}`);
+  if (!fs.statSync(abs).isDirectory()) throw new Error(`scan target is not a directory: ${abs}`);
+  return abs;
 }
 
 async function getReport(): Promise<QueueLensReport> {
@@ -58,9 +73,28 @@ api.get('/report', async (_req, res) => {
   }
 });
 
-api.post('/scan', async (_req, res) => {
+api.post('/scan', async (req, res) => {
   try {
-    lastReport = await scan(FIXTURE_DIR);
+    const body = (req.body ?? {}) as { path?: unknown };
+    let target = FIXTURE_DIR;
+    if (body.path !== undefined) {
+      try {
+        target = resolveScanTarget(body.path);
+      } catch (err) {
+        res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+        return;
+      }
+    }
+    lastReport = await scan(target);
+    res.json(lastReport);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+});
+
+api.post('/scan/reset', async (_req, res) => {
+  try {
+    lastReport = await scan(FIXTURE_DIR); // back to the bundled demo fixture
     res.json(lastReport);
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });

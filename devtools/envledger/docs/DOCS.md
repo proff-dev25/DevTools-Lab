@@ -244,3 +244,13 @@ bun run cli -- scan fixtures/demo-app --json   # golden: 12 findings
 ## 16. License
 
 MIT © Anik Paul — see `LICENSE`.
+
+## Analyze any project from the UI
+
+The Dashboard has an **Analyze any project** card. Type any project folder path on this machine
+(absolute, or relative to the EnvLedger root) and press **Analyze** — the same deterministic engine
+the CLI runs will audit that project's env-var contract and render its drift matrix, findings and
+codegen. **Demo fixture** restores the bundled example at any time.
+
+- API: `POST /api/scan` with `{"path": "/path/to/project"}` (400 with an actionable message when the path is missing/not a directory); `POST /api/scan/reset` returns to the demo fixture.
+- CLI parity: `envledger scan /path/to/project` does exactly the same scan.

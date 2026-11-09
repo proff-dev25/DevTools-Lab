@@ -27,6 +27,16 @@
 
     <!-- ================= Topology ================= -->
     <section id="view-topology" class="view active">
+      <div class="card" id="scan-card">
+        <h2>Scan a project</h2>
+        <p class="hint">Point QueueLens at any project folder on this machine (absolute path, or relative to the QueueLens root) to extract its BullMQ / RabbitMQ topology — same engine as the CLI.</p>
+        <form id="scan-form" class="probe-form">
+          <input id="scan-path" type="text" spellcheck="false" placeholder="/home/z/my-project/devtools/envledger" aria-label="Project folder to scan" />
+          <button class="btn" type="submit" id="scan-btn">Scan project</button>
+          <button class="btn btn-small" type="button" id="scan-demo" title="Return to the bundled demo fixture">Demo fixture</button>
+        </form>
+        <div id="scan-status" class="hint" role="status"></div>
+      </div>
       <div id="topo-loading" class="hidden">
         <div class="skeleton" style="width: 260px"></div>
         <div class="skeleton skeleton-tall"></div>

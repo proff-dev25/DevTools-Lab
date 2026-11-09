@@ -232,3 +232,17 @@ versa. `bun run typecheck` and `bun run demo` must both pass before review.
 ## License
 
 MIT — see `LICENSE`. Built by Anik Paul.
+
+## Prove any paginated API from the UI
+
+The Run tab has a **Target API** card with two modes:
+
+- **Demo fixture** — the bundled demo API (unchanged default).
+- **Custom API** — point PageProof at any paginated endpoint: base URL, path, mode
+  (`offset` or `cursor`), page/cursor/limit param names, default limit and the unique row key.
+  Optionally add a writer (method + path + count + interval) to test stability under concurrent
+  mutation. The endpoint must return `{ items, total, nextCursor? }`.
+
+- API: `POST /api/run` accepts a full `config` TargetConfig, or `configPath` (path to a
+  `pageproof.config.json` on this machine), plus the existing `invariants`/`endpoints` subset filters. Invalid input → 400 with an actionable message.
+- CLI parity: `pageproof probe --config /path/to/pageproof.config.json` runs the same invariants.

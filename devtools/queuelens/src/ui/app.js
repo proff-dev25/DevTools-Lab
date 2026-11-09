@@ -465,6 +465,68 @@
     });
   }
 
+  /* ---------- scan any project ---------- */
+  function applyScannedReport(report) {
+    cache.report = report;
+    // topology re-renders from the fresh report; findings must reload from /api/report
+    cache.loaded.findings = false;
+    cache.loaded.topology = true;
+    hideBanner();
+    renderStats(report);
+    renderGraph(report);
+    $('mermaid-pre').textContent = report.mermaid;
+    $('topo-loading').classList.add('hidden');
+    $('topo-stats').classList.remove('hidden');
+    $('topo-card').classList.remove('hidden');
+    $('topo-mermaid').classList.remove('hidden');
+    // if the findings tab is already rendered, refresh it in place
+    if (cache.loaded.findings === false && document.querySelector('#view-findings.active')) {
+      loadFindings();
+      cache.loaded.findings = true;
+    }
+  }
+
+  function scanProject(path) {
+    var btn = $('scan-btn');
+    var status = $('scan-status');
+    btn.disabled = true;
+    status.textContent = 'scanning…';
+    api('/api/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(path ? { path: path } : {})
+    }).then(function (report) {
+      applyScannedReport(report);
+      status.textContent = '✓ scanned ' + report.meta.dir + ' — ' + report.nodes.length + ' nodes · ' + report.findings.length + ' finding(s)';
+    }).catch(function (err) {
+      status.textContent = '✗ ' + (err && err.message ? err.message : 'scan failed');
+    }).finally(function () {
+      btn.disabled = false;
+    });
+  }
+
+  function scanDemo() {
+    $('scan-path').value = '';
+    var btn = $('scan-btn');
+    var status = $('scan-status');
+    btn.disabled = true;
+    status.textContent = 'restoring demo fixture…';
+    api('/api/scan/reset', { method: 'POST' }).then(function (report) {
+      applyScannedReport(report);
+      status.textContent = '✓ demo fixture restored — ' + report.nodes.length + ' nodes · ' + report.findings.length + ' finding(s)';
+    }).catch(function (err) {
+      status.textContent = '✗ ' + (err && err.message ? err.message : 'reset failed');
+    }).finally(function () {
+      btn.disabled = false;
+    });
+  }
+
+  $('scan-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    scanProject($('scan-path').value.trim());
+  });
+  $('scan-demo').addEventListener('click', scanDemo);
+
   /* ---------- boot ---------- */
   activate('topology');
 })();

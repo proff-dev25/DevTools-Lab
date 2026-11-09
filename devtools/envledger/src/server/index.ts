@@ -1,5 +1,5 @@
 import express from "express";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join, resolve } from "node:path";
 import { scan } from "../engine/index";
@@ -22,12 +22,30 @@ const BOOT_MS = Date.now();
 
 let lastReport: EnvLedgerReport | null = null;
 let scannedAt: string | null = null;
+/** Current scan target — "demo" until the user points the UI at another project. */
+let lastScanDir: string | null = null; // null = bundled demo fixture
 
 function runScan(): EnvLedgerReport {
-  const report = scan(FIXTURE_DIR);
+  const report = scan(lastScanDir ?? FIXTURE_DIR);
   lastReport = report;
   scannedAt = report.meta.generatedAt;
   return report;
+}
+
+/**
+ * Resolve a user-supplied scan target (UI "analyze any project" input).
+ * Accepts absolute paths and paths relative to the EnvLedger package root.
+ * Throws with an actionable message when the target is not a directory.
+ */
+function resolveScanTarget(input: unknown): string {
+  if (typeof input !== "string" || !input.trim()) {
+    throw new Error("missing \"path\" in request body — e.g. { \"path\": \"/home/z/my-project/devtools/pageproof\" }");
+  }
+  const raw = input.trim();
+  const abs = resolve(raw.startsWith("/") ? raw : join(ROOT, raw));
+  if (!existsSync(abs)) throw new Error(`scan target does not exist: ${abs}`);
+  if (!statSync(abs).isDirectory()) throw new Error(`scan target is not a directory: ${abs}`);
+  return abs;
 }
 
 // Boot scan — never crash the server on failure.
@@ -39,6 +57,7 @@ try {
 
 const app = express();
 app.disable("x-powered-by");
+app.use(express.json({ limit: "256kb" }));
 app.use((_req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
@@ -47,11 +66,14 @@ app.use((_req, res, next) => {
 const h =
   (fn: express.RequestHandler): express.RequestHandler =>
   (req, res, next) => {
-    Promise.resolve(fn(req, res, next)).catch((err: unknown) => {
-      const message = err instanceof Error ? err.message : String(err);
-      if (!res.headersSent) res.status(500).json({ error: message });
-      else next(err);
-    });
+    // Promise.resolve().then(...) also catches synchronous throws from fn.
+    Promise.resolve()
+      .then(() => fn(req, res, next))
+      .catch((err: unknown) => {
+        const message = err instanceof Error ? err.message : String(err);
+        if (!res.headersSent) res.status(500).json({ error: message });
+        else next(err);
+      });
   };
 
 app.get(
@@ -80,7 +102,25 @@ app.get(
 
 app.post(
   "/api/scan",
+  h((req, res) => {
+    const body = (req.body ?? {}) as { path?: unknown };
+    if (body.path !== undefined) {
+      // User pointed the UI at a project — validate, then adopt it as the new target.
+      try {
+        lastScanDir = resolveScanTarget(body.path);
+      } catch (err) {
+        res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+        return;
+      }
+    }
+    res.json(runScan());
+  }),
+);
+
+app.post(
+  "/api/scan/reset",
   h((_req, res) => {
+    lastScanDir = null; // back to the bundled demo fixture
     res.json(runScan());
   }),
 );

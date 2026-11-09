@@ -321,3 +321,15 @@ pre.code {
 }
 
 .hidden { display: none !important; }
+
+/* ── Analyze-any-project target card ─────────────────────── */
+.target-card { margin-bottom: 16px; }
+.target-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.target-input {
+  flex: 1 1 260px; min-width: 0;
+  background: var(--bg, #0b1220); color: inherit;
+  border: 1px solid rgba(148, 163, 184, .25); border-radius: 8px;
+  padding: 8px 10px; font: 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.target-input:focus { outline: 2px solid rgba(52, 211, 153, .45); outline-offset: 1px; }
+.target-input::placeholder { color: rgba(148, 163, 184, .55); }

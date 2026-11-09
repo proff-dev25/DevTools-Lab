@@ -5,7 +5,7 @@
  * demo run in the background → serve the SPA + JSON API on PORT (default 3102).
  */
 import express from "express";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,6 +22,93 @@ const DOCS_PATH = fileURLToPath(new URL("../../docs/DOCS.md", import.meta.url));
 const UI_DIR = path.dirname(fileURLToPath(new URL("../ui/index.html", import.meta.url)));
 
 const demoConfig = JSON.parse(readFileSync(DEMO_CONFIG_PATH, "utf8")) as TargetConfig;
+
+// --------------------------------------------------- custom target config ----
+/**
+ * Resolve the run target from a /api/run body, enabling "prove any paginated API":
+ *   - `config`     → full TargetConfig JSON in the request body
+ *   - `configPath` → path to a pageproof.config.json on this machine (CLI parity)
+ *   - neither      → the bundled demo fixture config (behavior unchanged)
+ * Throws a user-actionable Error (→ HTTP 400) on invalid input.
+ */
+function resolveRunConfig(body: { config?: unknown; configPath?: unknown }): TargetConfig {
+  if (body.config === undefined && body.configPath === undefined) return demoConfig;
+
+  let raw: unknown;
+  if (body.config !== undefined) {
+    raw = body.config;
+  } else {
+    const p = typeof body.configPath === "string" ? body.configPath.trim() : "";
+    if (!p) throw new Error('"configPath" must be a non-empty string');
+    const abs = path.resolve(p.startsWith("/") ? p : path.join(process.cwd(), p));
+    if (!existsSync(abs)) throw new Error(`config file does not exist: ${abs}`);
+    if (!statSync(abs).isFile()) throw new Error(`config path is not a file: ${abs}`);
+    try {
+      raw = JSON.parse(readFileSync(abs, "utf8"));
+    } catch (err) {
+      throw new Error(`config file is not valid JSON: ${(err as Error).message}`);
+    }
+  }
+  return validateTargetConfig(raw);
+}
+
+function validateTargetConfig(raw: unknown): TargetConfig {
+  const fail = (msg: string): never => {
+    throw new Error(`invalid target config — ${msg}`);
+  };
+  if (typeof raw !== "object" || raw === null) fail("expected a JSON object");
+  const c = raw as Record<string, unknown>;
+  const baseUrl = typeof c.baseUrl === "string" ? c.baseUrl.trim() : "";
+  if (!/^https?:\/\//.test(baseUrl)) fail('"baseUrl" must start with http:// or https://');
+  if (!Array.isArray(c.endpoints) || c.endpoints.length === 0) fail('"endpoints" must be a non-empty array');
+
+  const endpoints = (c.endpoints as unknown[]).map((e, i) => {
+    if (typeof e !== "object" || e === null) fail(`endpoints[${i}] must be an object`);
+    const ep = e as Record<string, unknown>;
+    const name = typeof ep.name === "string" && ep.name.trim() ? ep.name.trim() : `endpoint-${i + 1}`;
+    if (typeof ep.path !== "string" || !ep.path.startsWith("/")) fail(`endpoints[${i}].path must start with "/"`);
+    const mode = ep.mode === "cursor" ? "cursor" : ep.mode === "offset" ? "offset" : null;
+    if (!mode) fail(`endpoints[${i}].mode must be "offset" or "cursor"`);
+    if (typeof ep.limitParam !== "string" || !ep.limitParam) fail(`endpoints[${i}].limitParam is required`);
+    if (typeof ep.uniqueKey !== "string" || !ep.uniqueKey) fail(`endpoints[${i}].uniqueKey is required (e.g. "id")`);
+    const defaultLimit = Number(ep.defaultLimit ?? 10);
+    if (!Number.isFinite(defaultLimit) || defaultLimit < 1) fail(`endpoints[${i}].defaultLimit must be a number ≥ 1`);
+    const out: Record<string, unknown> = {
+      name,
+      path: ep.path,
+      mode,
+      limitParam: ep.limitParam,
+      defaultLimit,
+      uniqueKey: ep.uniqueKey,
+    };
+    if (typeof ep.pageParam === "string" && ep.pageParam) out.pageParam = ep.pageParam;
+    if (typeof ep.cursorParam === "string" && ep.cursorParam) out.cursorParam = ep.cursorParam;
+    return out;
+  }) as unknown as TargetConfig["endpoints"];
+
+  let writers: TargetConfig["writers"] = [];
+  if (c.writers !== undefined) {
+    if (!Array.isArray(c.writers)) fail('"writers" must be an array');
+    writers = (c.writers as unknown[]).map((w, i) => {
+      if (typeof w !== "object" || w === null) fail(`writers[${i}] must be an object`);
+      const wr = w as Record<string, unknown>;
+      const req = (typeof wr.request === "object" && wr.request !== null ? wr.request : {}) as Record<string, unknown>;
+      if (typeof req.path !== "string" || !req.path) fail(`writers[${i}].request.path is required`);
+      const count = Number(wr.count ?? 1);
+      if (!Number.isFinite(count) || count < 1) fail(`writers[${i}].count must be ≥ 1`);
+      const intervalMs = Number(wr.intervalMs ?? 100);
+      if (!Number.isFinite(intervalMs) || intervalMs < 0) fail(`writers[${i}].intervalMs must be ≥ 0`);
+      return {
+        name: typeof wr.name === "string" && wr.name ? wr.name : `writer-${i + 1}`,
+        request: { method: typeof req.method === "string" ? req.method : "POST", path: req.path, ...(req.body !== undefined ? { body: req.body } : {}) },
+        count,
+        intervalMs,
+      };
+    }) as TargetConfig["writers"];
+  }
+
+  return { name: typeof c.name === "string" && c.name.trim() ? c.name.trim() : "custom", baseUrl, endpoints, writers };
+}
 
 let fixtureChild: ChildProcess | null = null;
 let lastReport: RunReport | null = null;
@@ -104,10 +191,17 @@ app.get("/api/configs", (_req, res) => {
 });
 
 app.post("/api/run", (req, res) => {
-  const body = (req.body ?? {}) as { invariants?: string[]; endpoints?: string[] };
+  const body = (req.body ?? {}) as { invariants?: string[]; endpoints?: string[]; config?: unknown; configPath?: unknown };
+  let config: TargetConfig;
+  try {
+    config = resolveRunConfig(body);
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    return;
+  }
   runChain = runChain
     .then(async () => {
-      const report = await runTarget(demoConfig, {
+      const report = await runTarget(config, {
         invariants: Array.isArray(body.invariants) ? body.invariants : undefined,
         endpoints: Array.isArray(body.endpoints) ? body.endpoints : undefined,
       });

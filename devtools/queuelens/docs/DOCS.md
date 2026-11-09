@@ -75,3 +75,14 @@ The optional live probe connects to Redis (env `REDIS_URL` or `redis://127.0.0.1
 ## License
 
 MIT — © 2026 Anik Paul. Built by Anik Paul.
+
+## Scan any project from the UI
+
+The Topology tab has a **Scan a project** card. Type any project folder path on this machine
+(absolute, or relative to the QueueLens root) and press **Scan project** — the static extractor will
+parse that project's BullMQ / RabbitMQ topology and re-render the graph, findings and mermaid export.
+**Demo fixture** restores the bundled example. The Probe tab then joins the freshly scanned queue
+names with live Redis counters (existing Redis URL input).
+
+- API: `POST /api/scan` with `{"path": "/path/to/project"}` (400 with an actionable message when invalid); `POST /api/scan/reset` returns to the demo fixture.
+- CLI parity: `queuelens scan /path/to/project` produces the same topology + findings.

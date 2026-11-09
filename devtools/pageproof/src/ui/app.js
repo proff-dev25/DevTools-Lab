@@ -15,7 +15,7 @@
       return r.json();
     });
 
-  const state = { configs: null, invariants: [], fixture: null, report: null, runLoaded: false, docsLoaded: false, running: false };
+  const state = { configs: null, invariants: [], fixture: null, report: null, runLoaded: false, docsLoaded: false, running: false, targetMode: "demo" };
 
   const $ = (sel) => document.querySelector(sel);
   const esc = (s) =>
@@ -64,6 +64,50 @@
     }
   }
 
+  function customTargetFormHtml(target, running, fixture, chips) {
+    const isCustom = state.targetMode === "custom";
+    return `
+      <div class="card">
+        <h2>Target API <span class="hint">prove any paginated API — same engine as the CLI</span></h2>
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <button class="btn small ${!isCustom ? "primary" : ""}" id="mode-demo" type="button">Demo fixture</button>
+          <button class="btn small ${isCustom ? "primary" : ""}" id="mode-custom" type="button">Custom API</button>
+        </div>
+        <div id="demo-target-block" class="${isCustom ? "hidden" : ""}">
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+            <span class="inv-name" style="font-size:15px">${esc(target.name)}</span>
+            <span class="mono muted">${esc(target.baseUrl)}</span>
+            <span class="pill ${running ? "running" : "stopped"}" id="fixture-pill">
+              <span class="dot"></span>${running ? `running :${fixture.port}` : "stopped"}
+            </span>
+            <button class="btn small" id="fixture-start">Start</button>
+            <button class="btn small" id="fixture-stop">Stop</button>
+          </div>
+          <div style="margin-top:12px">${chips}</div>
+        </div>
+        <div id="custom-target-block" class="${isCustom ? "" : "hidden"}">
+          <div class="form-grid">
+            <label class="field"><span>Base URL *</span><input id="ct-baseurl" type="text" spellcheck="false" placeholder="http://127.0.0.1:3112"></label>
+            <label class="field"><span>Endpoint path *</span><input id="ct-path" type="text" spellcheck="false" placeholder="/api/items"></label>
+            <label class="field"><span>Mode *</span>
+              <select id="ct-mode"><option value="offset">offset</option><option value="cursor">cursor</option></select>
+            </label>
+            <label class="field"><span>Unique row key *</span><input id="ct-uniquekey" type="text" spellcheck="false" placeholder="id"></label>
+            <label class="field"><span>Page param (offset)</span><input id="ct-pageparam" type="text" spellcheck="false" placeholder="page"></label>
+            <label class="field"><span>Cursor param (cursor)</span><input id="ct-cursorparam" type="text" spellcheck="false" placeholder="cursor"></label>
+            <label class="field"><span>Limit param *</span><input id="ct-limitparam" type="text" spellcheck="false" value="limit"></label>
+            <label class="field"><span>Default limit *</span><input id="ct-limit" type="number" min="1" value="5"></label>
+            <label class="field"><span>Writer method (optional)</span><input id="ct-wmethod" type="text" spellcheck="false" placeholder="POST"></label>
+            <label class="field"><span>Writer path (optional)</span><input id="ct-wpath" type="text" spellcheck="false" placeholder="/api/items"></label>
+            <label class="field"><span>Writer count</span><input id="ct-wcount" type="number" min="1" value="12"></label>
+            <label class="field"><span>Writer interval ms</span><input id="ct-winterval" type="number" min="0" value="25"></label>
+          </div>
+          <div class="hint" style="margin-top:8px">The endpoint must return <span class="mono">{ items: [...], total: number, nextCursor? }</span>. Fill writer fields to test stability-under-concurrent-mutation.</div>
+          <div id="ct-status" class="mono muted" style="margin-top:8px" role="status"></div>
+        </div>
+      </div>`;
+  }
+
   function renderRunTab() {
     const panel = $("#tab-run");
     const target = state.configs;
@@ -87,19 +131,7 @@
       .join("");
 
     panel.innerHTML = `
-      <div class="card">
-        <h2>Target <span class="hint">bundled demo config — CLI ⇄ UI parity</span></h2>
-        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-          <span class="inv-name" style="font-size:15px">${esc(target.name)}</span>
-          <span class="mono muted">${esc(target.baseUrl)}</span>
-          <span class="pill ${running ? "running" : "stopped"}" id="fixture-pill">
-            <span class="dot"></span>${running ? `running :${fixture.port}` : "stopped"}
-          </span>
-          <button class="btn small" id="fixture-start">Start</button>
-          <button class="btn small" id="fixture-stop">Stop</button>
-        </div>
-        <div style="margin-top:12px">${chips}</div>
-      </div>
+      ${customTargetFormHtml(target, running, fixture, chips)}
       <div class="card">
         <h2>Invariants <span class="hint">checked invariants run against every endpoint</span></h2>
         ${invariants}
@@ -108,9 +140,56 @@
         </div>
       </div>`;
 
-    $("#fixture-start").addEventListener("click", () => fixtureAction("start"));
-    $("#fixture-stop").addEventListener("click", () => fixtureAction("stop"));
+    const demoBlock = $("#demo-target-block");
+    if (demoBlock) {
+      $("#fixture-start").addEventListener("click", () => fixtureAction("start"));
+      $("#fixture-stop").addEventListener("click", () => fixtureAction("stop"));
+    }
+    $("#mode-demo").addEventListener("click", () => {
+      state.targetMode = "demo";
+      renderRunTab();
+    });
+    $("#mode-custom").addEventListener("click", () => {
+      state.targetMode = "custom";
+      renderRunTab();
+    });
     $("#run-btn").addEventListener("click", runInvariants);
+  }
+
+  /** Build a TargetConfig from the custom form; returns null when invalid (status shown inline). */
+  function buildCustomConfig() {
+    const val = (id) => ($(id) ? $(id).value.trim() : "");
+    const baseUrl = val("#ct-baseurl");
+    const path = val("#ct-path");
+    const uniqueKey = val("#ct-uniquekey");
+    const status = $("#ct-status");
+    const fail = (msg) => {
+      if (status) status.textContent = "✗ " + msg;
+      return null;
+    };
+    if (!/^https?:\/\//.test(baseUrl)) return fail("Base URL must start with http:// or https://");
+    if (!path.startsWith("/")) return fail("Endpoint path must start with /");
+    if (!uniqueKey) return fail("Unique row key is required (e.g. id)");
+    const mode = $("#ct-mode").value;
+    const limitParam = val("#ct-limitparam") || "limit";
+    const defaultLimit = Math.max(1, Number(val("#ct-limit")) || 5);
+    const endpoint = { name: "custom", path, mode, limitParam, defaultLimit, uniqueKey };
+    if (mode === "offset") endpoint.pageParam = val("#ct-pageparam") || "page";
+    if (mode === "cursor") endpoint.cursorParam = val("#ct-cursorparam") || "cursor";
+    const config = { name: "custom", baseUrl, endpoints: [endpoint], writers: [] };
+    const wpath = val("#ct-wpath");
+    if (wpath) {
+      if (!wpath.startsWith("/")) return fail("Writer path must start with /");
+      config.writers = [
+        {
+          name: "custom-writer",
+          request: { method: val("#ct-wmethod") || "POST", path: wpath },
+          count: Math.max(1, Number(val("#ct-wcount")) || 12),
+          intervalMs: Math.max(0, Number(val("#ct-winterval")) || 25),
+        },
+      ];
+    }
+    return config;
   }
 
   async function fixtureAction(what) {
@@ -126,15 +205,23 @@
     if (state.running) return;
     const btn = $("#run-btn");
     const checked = [...document.querySelectorAll(".inv-check:checked")].map((c) => c.value);
+    const body = checked.length ? { invariants: checked } : {};
+    if (state.targetMode === "custom") {
+      const config = buildCustomConfig();
+      if (!config) return; // status already shown inline
+      body.config = config;
+    }
     state.running = true;
     btn.disabled = true;
     btn.textContent = "Running…";
     try {
-      const report = await apiPost("/api/run", checked.length ? { invariants: checked } : {});
+      const report = await apiPost("/api/run", body);
       state.report = report;
       state.running = false;
       activateTab("results");
     } catch (err) {
+      const status = $("#ct-status");
+      if (status && state.targetMode === "custom") status.textContent = "✗ run failed — " + (err && err.message ? err.message : "unknown error");
       showBanner();
       state.running = false;
       btn.disabled = false;
