@@ -488,6 +488,26 @@ The "solid structure that won't break" guarantee comes from one blueprint, reuse
 
 ---
 
+# 🚧 Build Status (updated this session)
+
+All projects are **completely independent** — one folder per project under `oss-portfolio/`, zero shared code, zero cross-project dependencies. Each ships the blueprint shape (`packages/engine` + `packages/cli` + `packages/ui` + `packages/action` + `fixtures/` + `docs/` + `.github/workflows/`) and a full docs set (README, `docs/index.md` with purpose/how-to-run/how-it-works/how-it-helps-developers/features, `docs/architecture.md`, `docs/cli.md`, fixture README with the planted-bug map).
+
+| Project | Status | Location | MVP commands shipped | Verified |
+|---|---|---|---|---|
+| EnvLedger | ✅ Built (MVP) | `oss-portfolio/envledger/` | `scan` · `audit --gate` · `codegen --zod` · `snapshot` · `diff --against` | CLI run against fixture; drift matrix, 8-rule engine, zod codegen compiles, SARIF, baselines, CI gate |
+| PageProof | ✅ Built (MVP) | `oss-portfolio/pageproof/` | `init` · `probe` (alias `run`) | Live probes against fixture API; completeness/stability/cursor-soundness/tie-break/boundary suites all fire on planted bugs |
+| QueueLens | ✅ Built (MVP) | `oss-portfolio/queuelens/` | `scan` · `graph` · `audit --gate` · `probe --redis` | Topology graph + 9-rule engine against fixture; runtime probe has graceful fallback when Redis is absent |
+| RaceBench | ✅ Built (MVP) | `oss-portfolio/racebench/` | `init` · `run --config` · `list` · `audit` | Parallel burst runner against fixture API; exact-count/unique/monotonic/floor invariants catch planted races; audit flags unguarded mutations |
+| #3 FlakeGuard … #12 MigrationRehearsal | 📋 Planned | — | — | Build next in the recommended order below |
+
+MVP notes (differences vs. the v1 vision above, kept honest):
+- EnvLedger `diff` is snapshot-based (`snapshot` → `diff --against <file>`); git-ref diff is v1.
+- QueueLens MVP UI renders the topology as a deterministic SVG graph (React Flow is the v1 upgrade); `probe` requires a live Redis for BullMQ stats.
+- RaceBench MVP audits Express/Nest/Fastify-style route registrations via ts-morph (OpenAPI-spec audit is v1).
+- Per user preference the MVPs ship **without test-runner files** — the deliberately-broken fixture apps are the verification corpus (each rule proves it catches its planted bug), and CI runs those fixture verifications.
+
+---
+
 # ✅ Cross-Check Log (re-verified this session)
 
 | Idea | Core uniqueness claim | Verdict | Honest adjacent tools |

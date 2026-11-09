@@ -6,7 +6,13 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
+const eslintConfig = [
+  {
+    // Independent OSS projects under oss-portfolio/ are standalone repos
+    // with their own toolchains — the main app's lint must not scan them.
+    ignores: ["oss-portfolio/**", "examples/**", "skills/**"],
+  },
+  ...nextCoreWebVitals, ...nextTypescript, {
   rules: {
     // TypeScript rules
     "@typescript-eslint/no-explicit-any": "off",

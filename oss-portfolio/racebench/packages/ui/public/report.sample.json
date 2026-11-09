@@ -1,0 +1,2718 @@
+{
+  "schemaVersion": 1,
+  "tool": "racebench",
+  "version": "0.1.0",
+  "scenarios": [
+    {
+      "name": "coupon-redeem-lost-update",
+      "description": "50 parallel redemptions of the same coupon — every 2xx must be reflected in the count",
+      "setup": [
+        {
+          "method": "POST",
+          "path": "/api/reset",
+          "status": 200
+        }
+      ],
+      "burst": [
+        {
+          "index": 0,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.8,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 1,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.9,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 2,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.8,
+          "offsetMs": 0.5,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 3,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.9,
+          "offsetMs": 0.5,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 4,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.9,
+          "offsetMs": 0.5,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 5,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.9,
+          "offsetMs": 0.5,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 6,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.9,
+          "offsetMs": 0.5,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 7,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.8,
+          "offsetMs": 0.5,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 8,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.8,
+          "offsetMs": 0.5,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 9,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.8,
+          "offsetMs": 0.5,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 10,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.8,
+          "offsetMs": 0.6,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 11,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.8,
+          "offsetMs": 0.6,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 12,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.8,
+          "offsetMs": 0.6,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 13,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.8,
+          "offsetMs": 0.6,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 14,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.8,
+          "offsetMs": 0.6,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 15,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.8,
+          "offsetMs": 0.6,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 16,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.7,
+          "offsetMs": 0.6,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 17,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.7,
+          "offsetMs": 0.6,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 18,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.7,
+          "offsetMs": 0.6,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 19,
+          "status": 200,
+          "ok": true,
+          "durationMs": 32,
+          "offsetMs": 0.6,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 20,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.9,
+          "offsetMs": 0.6,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 21,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.9,
+          "offsetMs": 0.6,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 22,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.8,
+          "offsetMs": 0.7,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 23,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.8,
+          "offsetMs": 0.7,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 24,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.8,
+          "offsetMs": 0.7,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 25,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.8,
+          "offsetMs": 0.7,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 26,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.7,
+          "offsetMs": 0.7,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 27,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.7,
+          "offsetMs": 0.7,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 28,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.7,
+          "offsetMs": 0.7,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 29,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.7,
+          "offsetMs": 0.7,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 30,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.7,
+          "offsetMs": 0.7,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 31,
+          "status": 200,
+          "ok": true,
+          "durationMs": 31.4,
+          "offsetMs": 1,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 32,
+          "status": 200,
+          "ok": true,
+          "durationMs": 40,
+          "offsetMs": 1,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 33,
+          "status": 200,
+          "ok": true,
+          "durationMs": 39.8,
+          "offsetMs": 1.1,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 34,
+          "status": 200,
+          "ok": true,
+          "durationMs": 39.8,
+          "offsetMs": 1.1,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 35,
+          "status": 200,
+          "ok": true,
+          "durationMs": 39.8,
+          "offsetMs": 1.1,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 36,
+          "status": 200,
+          "ok": true,
+          "durationMs": 39.7,
+          "offsetMs": 1.1,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 37,
+          "status": 200,
+          "ok": true,
+          "durationMs": 39.7,
+          "offsetMs": 1.1,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 38,
+          "status": 200,
+          "ok": true,
+          "durationMs": 39.7,
+          "offsetMs": 1.1,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 39,
+          "status": 200,
+          "ok": true,
+          "durationMs": 39.7,
+          "offsetMs": 1.1,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 40,
+          "status": 200,
+          "ok": true,
+          "durationMs": 39.7,
+          "offsetMs": 1.2,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 41,
+          "status": 200,
+          "ok": true,
+          "durationMs": 39.6,
+          "offsetMs": 1.2,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 42,
+          "status": 200,
+          "ok": true,
+          "durationMs": 39.6,
+          "offsetMs": 1.2,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 43,
+          "status": 200,
+          "ok": true,
+          "durationMs": 39.6,
+          "offsetMs": 1.2,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 44,
+          "status": 200,
+          "ok": true,
+          "durationMs": 39.6,
+          "offsetMs": 1.2,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 45,
+          "status": 200,
+          "ok": true,
+          "durationMs": 39.6,
+          "offsetMs": 1.2,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 46,
+          "status": 200,
+          "ok": true,
+          "durationMs": 39.6,
+          "offsetMs": 1.2,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 47,
+          "status": 200,
+          "ok": true,
+          "durationMs": 39.6,
+          "offsetMs": 1.2,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 48,
+          "status": 200,
+          "ok": true,
+          "durationMs": 39.6,
+          "offsetMs": 1.2,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 49,
+          "status": 200,
+          "ok": true,
+          "durationMs": 39.5,
+          "offsetMs": 1.2,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        }
+      ],
+      "invariants": [
+        {
+          "spec": {
+            "type": "exact-count",
+            "getUrl": "/api/coupons/SAVE20",
+            "field": "redeemedCount"
+          },
+          "status": "fail",
+          "findingIds": [
+            "RB001"
+          ],
+          "evidence": [
+            "2xx count: 50",
+            "redeemedCount: 1",
+            "statuses: 200×50"
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "id": "RB001",
+          "severity": "error",
+          "title": "Lost update: state does not match successful mutations",
+          "detail": "After the burst, coupon-redeem-lost-update's observed value (1) does not equal the number of 2xx responses (50). Some writes were lost to read-modify-write races.",
+          "evidence": [
+            "2xx responses: 50",
+            "observed value: 1",
+            "status histogram: 200×50"
+          ],
+          "fix": "Wrap the mutation in a transaction or row lock (SELECT … FOR UPDATE), or use an atomic UPDATE … SET x = x + 1.",
+          "docsPath": "docs/index.md#rb001",
+          "scenario": "coupon-redeem-lost-update"
+        }
+      ]
+    },
+    {
+      "name": "coupon-redeem-atomic",
+      "description": "Positive control: atomic increments always land",
+      "setup": [
+        {
+          "method": "POST",
+          "path": "/api/reset",
+          "status": 200
+        }
+      ],
+      "burst": [
+        {
+          "index": 0,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.6,
+          "offsetMs": 0,
+          "body": "{\"ok\":true,\"redeemedCount\":1}"
+        },
+        {
+          "index": 1,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.6,
+          "offsetMs": 0,
+          "body": "{\"ok\":true,\"redeemedCount\":2}"
+        },
+        {
+          "index": 2,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.7,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"redeemedCount\":3}"
+        },
+        {
+          "index": 3,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.7,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"redeemedCount\":4}"
+        },
+        {
+          "index": 4,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.7,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"redeemedCount\":5}"
+        },
+        {
+          "index": 5,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.7,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"redeemedCount\":6}"
+        },
+        {
+          "index": 6,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.7,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"redeemedCount\":7}"
+        },
+        {
+          "index": 7,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.8,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"redeemedCount\":8}"
+        },
+        {
+          "index": 8,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.8,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"redeemedCount\":9}"
+        },
+        {
+          "index": 9,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.8,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"redeemedCount\":10}"
+        },
+        {
+          "index": 10,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.8,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"redeemedCount\":11}"
+        },
+        {
+          "index": 11,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.9,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"redeemedCount\":12}"
+        },
+        {
+          "index": 12,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.9,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"redeemedCount\":13}"
+        },
+        {
+          "index": 13,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.9,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"redeemedCount\":14}"
+        },
+        {
+          "index": 14,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"redeemedCount\":15}"
+        },
+        {
+          "index": 15,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"redeemedCount\":16}"
+        },
+        {
+          "index": 16,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"redeemedCount\":17}"
+        },
+        {
+          "index": 17,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.1,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"redeemedCount\":18}"
+        },
+        {
+          "index": 18,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.1,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"redeemedCount\":19}"
+        },
+        {
+          "index": 19,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.1,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"redeemedCount\":20}"
+        },
+        {
+          "index": 20,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"redeemedCount\":21}"
+        },
+        {
+          "index": 21,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"redeemedCount\":22}"
+        },
+        {
+          "index": 22,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"redeemedCount\":23}"
+        },
+        {
+          "index": 23,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"redeemedCount\":24}"
+        },
+        {
+          "index": 24,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.3,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"redeemedCount\":25}"
+        },
+        {
+          "index": 25,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.3,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"redeemedCount\":26}"
+        },
+        {
+          "index": 26,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.3,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"redeemedCount\":27}"
+        },
+        {
+          "index": 27,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.4,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"redeemedCount\":28}"
+        },
+        {
+          "index": 28,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.4,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"redeemedCount\":29}"
+        },
+        {
+          "index": 29,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.4,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"redeemedCount\":30}"
+        },
+        {
+          "index": 30,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.4,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"redeemedCount\":31}"
+        },
+        {
+          "index": 31,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.5,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"redeemedCount\":32}"
+        },
+        {
+          "index": 32,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.5,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"redeemedCount\":33}"
+        },
+        {
+          "index": 33,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.5,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"redeemedCount\":34}"
+        },
+        {
+          "index": 34,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.6,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"redeemedCount\":35}"
+        },
+        {
+          "index": 35,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.6,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"redeemedCount\":36}"
+        },
+        {
+          "index": 36,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.6,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"redeemedCount\":37}"
+        },
+        {
+          "index": 37,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.6,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"redeemedCount\":38}"
+        },
+        {
+          "index": 38,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.7,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"redeemedCount\":39}"
+        },
+        {
+          "index": 39,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.7,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"redeemedCount\":40}"
+        },
+        {
+          "index": 40,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.7,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"redeemedCount\":41}"
+        },
+        {
+          "index": 41,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.8,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"redeemedCount\":42}"
+        },
+        {
+          "index": 42,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.8,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"redeemedCount\":43}"
+        },
+        {
+          "index": 43,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.8,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"redeemedCount\":44}"
+        },
+        {
+          "index": 44,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.8,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"redeemedCount\":45}"
+        },
+        {
+          "index": 45,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.9,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"redeemedCount\":46}"
+        },
+        {
+          "index": 46,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.9,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"redeemedCount\":47}"
+        },
+        {
+          "index": 47,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.9,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"redeemedCount\":48}"
+        },
+        {
+          "index": 48,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2.9,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"redeemedCount\":49}"
+        },
+        {
+          "index": 49,
+          "status": 200,
+          "ok": true,
+          "durationMs": 3,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"redeemedCount\":50}"
+        }
+      ],
+      "invariants": [
+        {
+          "spec": {
+            "type": "exact-count",
+            "getUrl": "/api/coupons/SAVE20",
+            "field": "redeemedCount"
+          },
+          "status": "pass",
+          "findingIds": [],
+          "evidence": [
+            "2xx count: 50",
+            "redeemedCount: 50",
+            "statuses: 200×50"
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "receipt-uniqueness-races",
+      "description": "50 parallel receipt creations must return 50 distinct ids",
+      "setup": [
+        {
+          "method": "POST",
+          "path": "/api/reset",
+          "status": 200
+        }
+      ],
+      "burst": [
+        {
+          "index": 0,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.8,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 1,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.8,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 2,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.8,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 3,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.7,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 4,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.8,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 5,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.8,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 6,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.8,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 7,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.8,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 8,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.8,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 9,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.8,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 10,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.8,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 11,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.8,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 12,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.8,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 13,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.8,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 14,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.9,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 15,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.9,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 16,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.9,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 17,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.9,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 18,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 19,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 20,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 21,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 22,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 23,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 24,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 25,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 26,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 27,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 28,
+          "status": 200,
+          "ok": true,
+          "durationMs": 22.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 29,
+          "status": 200,
+          "ok": true,
+          "durationMs": 23,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 30,
+          "status": 200,
+          "ok": true,
+          "durationMs": 23,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 31,
+          "status": 200,
+          "ok": true,
+          "durationMs": 23,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 32,
+          "status": 200,
+          "ok": true,
+          "durationMs": 23,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 33,
+          "status": 200,
+          "ok": true,
+          "durationMs": 23,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 34,
+          "status": 200,
+          "ok": true,
+          "durationMs": 23,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 35,
+          "status": 200,
+          "ok": true,
+          "durationMs": 23,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 36,
+          "status": 200,
+          "ok": true,
+          "durationMs": 23,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 37,
+          "status": 200,
+          "ok": true,
+          "durationMs": 23,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 38,
+          "status": 200,
+          "ok": true,
+          "durationMs": 23,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 39,
+          "status": 200,
+          "ok": true,
+          "durationMs": 23.1,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 40,
+          "status": 200,
+          "ok": true,
+          "durationMs": 23.1,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 41,
+          "status": 200,
+          "ok": true,
+          "durationMs": 23.1,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 42,
+          "status": 200,
+          "ok": true,
+          "durationMs": 23.1,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 43,
+          "status": 200,
+          "ok": true,
+          "durationMs": 23.1,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 44,
+          "status": 200,
+          "ok": true,
+          "durationMs": 23.2,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 45,
+          "status": 200,
+          "ok": true,
+          "durationMs": 23.1,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 46,
+          "status": 200,
+          "ok": true,
+          "durationMs": 23.2,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 47,
+          "status": 200,
+          "ok": true,
+          "durationMs": 23.2,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 48,
+          "status": 200,
+          "ok": true,
+          "durationMs": 23.2,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 49,
+          "status": 200,
+          "ok": true,
+          "durationMs": 23.2,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        }
+      ],
+      "invariants": [
+        {
+          "spec": {
+            "type": "unique",
+            "field": "receiptId"
+          },
+          "status": "fail",
+          "findingIds": [
+            "RB002"
+          ],
+          "evidence": [
+            "unique values: 1",
+            "2xx responses: 50",
+            "\"rc-1\" ×50"
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "id": "RB002",
+          "severity": "error",
+          "title": "Uniqueness violated: duplicate identifiers handed out",
+          "detail": "Multiple 2xx responses returned the same identifier — double-clicks and parallel requests create duplicates.",
+          "evidence": [
+            "\"rc-1\" returned 50×"
+          ],
+          "fix": "Enforce uniqueness with a DB unique constraint, or derive ids inside the same transaction as the insert.",
+          "docsPath": "docs/index.md#rb002",
+          "scenario": "receipt-uniqueness-races"
+        }
+      ]
+    },
+    {
+      "name": "receipt-uniqueness-safe",
+      "description": "Positive control: synchronous counter hands out unique ids",
+      "setup": [
+        {
+          "method": "POST",
+          "path": "/api/reset",
+          "status": 200
+        }
+      ],
+      "burst": [
+        {
+          "index": 0,
+          "status": 200,
+          "ok": true,
+          "durationMs": 0.7,
+          "offsetMs": 0,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-1\"}"
+        },
+        {
+          "index": 1,
+          "status": 200,
+          "ok": true,
+          "durationMs": 0.7,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-2\"}"
+        },
+        {
+          "index": 2,
+          "status": 200,
+          "ok": true,
+          "durationMs": 0.8,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-3\"}"
+        },
+        {
+          "index": 3,
+          "status": 200,
+          "ok": true,
+          "durationMs": 0.8,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-4\"}"
+        },
+        {
+          "index": 4,
+          "status": 200,
+          "ok": true,
+          "durationMs": 0.8,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-5\"}"
+        },
+        {
+          "index": 5,
+          "status": 200,
+          "ok": true,
+          "durationMs": 0.9,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-6\"}"
+        },
+        {
+          "index": 6,
+          "status": 200,
+          "ok": true,
+          "durationMs": 0.9,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-7\"}"
+        },
+        {
+          "index": 7,
+          "status": 200,
+          "ok": true,
+          "durationMs": 0.9,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-8\"}"
+        },
+        {
+          "index": 8,
+          "status": 200,
+          "ok": true,
+          "durationMs": 0.9,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-9\"}"
+        },
+        {
+          "index": 9,
+          "status": 200,
+          "ok": true,
+          "durationMs": 0.9,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-10\"}"
+        },
+        {
+          "index": 10,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-11\"}"
+        },
+        {
+          "index": 11,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-12\"}"
+        },
+        {
+          "index": 12,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-13\"}"
+        },
+        {
+          "index": 13,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-14\"}"
+        },
+        {
+          "index": 14,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.1,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-15\"}"
+        },
+        {
+          "index": 15,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.1,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-16\"}"
+        },
+        {
+          "index": 16,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-17\"}"
+        },
+        {
+          "index": 17,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-18\"}"
+        },
+        {
+          "index": 18,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.3,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-19\"}"
+        },
+        {
+          "index": 19,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.3,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-20\"}"
+        },
+        {
+          "index": 20,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.4,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-21\"}"
+        },
+        {
+          "index": 21,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.4,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-22\"}"
+        },
+        {
+          "index": 22,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.4,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-23\"}"
+        },
+        {
+          "index": 23,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.4,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-24\"}"
+        },
+        {
+          "index": 24,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.4,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-25\"}"
+        },
+        {
+          "index": 25,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.5,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-26\"}"
+        },
+        {
+          "index": 26,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.5,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-27\"}"
+        },
+        {
+          "index": 27,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.5,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-28\"}"
+        },
+        {
+          "index": 28,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.5,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-29\"}"
+        },
+        {
+          "index": 29,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.6,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-30\"}"
+        },
+        {
+          "index": 30,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.6,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-31\"}"
+        },
+        {
+          "index": 31,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.6,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-32\"}"
+        },
+        {
+          "index": 32,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.6,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-33\"}"
+        },
+        {
+          "index": 33,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.6,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-34\"}"
+        },
+        {
+          "index": 34,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.6,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-35\"}"
+        },
+        {
+          "index": 35,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.7,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-36\"}"
+        },
+        {
+          "index": 36,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.7,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-37\"}"
+        },
+        {
+          "index": 37,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.7,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-38\"}"
+        },
+        {
+          "index": 38,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.7,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-39\"}"
+        },
+        {
+          "index": 39,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.7,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-40\"}"
+        },
+        {
+          "index": 40,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.8,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-41\"}"
+        },
+        {
+          "index": 41,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.8,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-42\"}"
+        },
+        {
+          "index": 42,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.8,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-43\"}"
+        },
+        {
+          "index": 43,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.8,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-44\"}"
+        },
+        {
+          "index": 44,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.8,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-45\"}"
+        },
+        {
+          "index": 45,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-46\"}"
+        },
+        {
+          "index": 46,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-47\"}"
+        },
+        {
+          "index": 47,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-48\"}"
+        },
+        {
+          "index": 48,
+          "status": 200,
+          "ok": true,
+          "durationMs": 1.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-49\"}"
+        },
+        {
+          "index": 49,
+          "status": 200,
+          "ok": true,
+          "durationMs": 2,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"receiptId\":\"rc-50\"}"
+        }
+      ],
+      "invariants": [
+        {
+          "spec": {
+            "type": "unique",
+            "field": "receiptId"
+          },
+          "status": "pass",
+          "findingIds": [],
+          "evidence": [
+            "unique values: 50",
+            "2xx responses: 50"
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "transfer-overdraft",
+      "description": "50 parallel transfers of 5 against balance 50 — balance must never go below 0",
+      "setup": [
+        {
+          "method": "POST",
+          "path": "/api/reset",
+          "status": 200
+        }
+      ],
+      "burst": [
+        {
+          "index": 0,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.2,
+          "offsetMs": 0,
+          "body": "{\"ok\":true,\"balance\":45}"
+        },
+        {
+          "index": 1,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.2,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"balance\":40}"
+        },
+        {
+          "index": 2,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.2,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"balance\":35}"
+        },
+        {
+          "index": 3,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.2,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"balance\":30}"
+        },
+        {
+          "index": 4,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.2,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"balance\":25}"
+        },
+        {
+          "index": 5,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.2,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"balance\":20}"
+        },
+        {
+          "index": 6,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"balance\":15}"
+        },
+        {
+          "index": 7,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"balance\":10}"
+        },
+        {
+          "index": 8,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"balance\":5}"
+        },
+        {
+          "index": 9,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"balance\":0}"
+        },
+        {
+          "index": 10,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.2,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"balance\":-5}"
+        },
+        {
+          "index": 11,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.2,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"balance\":-10}"
+        },
+        {
+          "index": 12,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.2,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"balance\":-15}"
+        },
+        {
+          "index": 13,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.3,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"balance\":-20}"
+        },
+        {
+          "index": 14,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.3,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"balance\":-25}"
+        },
+        {
+          "index": 15,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.3,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"balance\":-30}"
+        },
+        {
+          "index": 16,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"balance\":-35}"
+        },
+        {
+          "index": 17,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"balance\":-40}"
+        },
+        {
+          "index": 18,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"balance\":-45}"
+        },
+        {
+          "index": 19,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"balance\":-50}"
+        },
+        {
+          "index": 20,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"balance\":-55}"
+        },
+        {
+          "index": 21,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"balance\":-60}"
+        },
+        {
+          "index": 22,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"balance\":-65}"
+        },
+        {
+          "index": 23,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"balance\":-70}"
+        },
+        {
+          "index": 24,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.7,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"balance\":-75}"
+        },
+        {
+          "index": 25,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.7,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"balance\":-80}"
+        },
+        {
+          "index": 26,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.7,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"balance\":-85}"
+        },
+        {
+          "index": 27,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.8,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"balance\":-90}"
+        },
+        {
+          "index": 28,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.8,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"balance\":-95}"
+        },
+        {
+          "index": 29,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.8,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"balance\":-100}"
+        },
+        {
+          "index": 30,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.8,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"balance\":-105}"
+        },
+        {
+          "index": 31,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.8,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"balance\":-110}"
+        },
+        {
+          "index": 32,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.8,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"balance\":-115}"
+        },
+        {
+          "index": 33,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.8,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"balance\":-120}"
+        },
+        {
+          "index": 34,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.8,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"balance\":-125}"
+        },
+        {
+          "index": 35,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"balance\":-130}"
+        },
+        {
+          "index": 36,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"balance\":-135}"
+        },
+        {
+          "index": 37,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"balance\":-140}"
+        },
+        {
+          "index": 38,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"balance\":-145}"
+        },
+        {
+          "index": 39,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"balance\":-150}"
+        },
+        {
+          "index": 40,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"balance\":-155}"
+        },
+        {
+          "index": 41,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"balance\":-160}"
+        },
+        {
+          "index": 42,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"balance\":-165}"
+        },
+        {
+          "index": 43,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"balance\":-170}"
+        },
+        {
+          "index": 44,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"balance\":-175}"
+        },
+        {
+          "index": 45,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"balance\":-180}"
+        },
+        {
+          "index": 46,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"balance\":-185}"
+        },
+        {
+          "index": 47,
+          "status": 200,
+          "ok": true,
+          "durationMs": 26.9,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"balance\":-190}"
+        },
+        {
+          "index": 48,
+          "status": 200,
+          "ok": true,
+          "durationMs": 27,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"balance\":-195}"
+        },
+        {
+          "index": 49,
+          "status": 200,
+          "ok": true,
+          "durationMs": 27,
+          "offsetMs": 0.4,
+          "body": "{\"ok\":true,\"balance\":-200}"
+        }
+      ],
+      "invariants": [
+        {
+          "spec": {
+            "type": "floor",
+            "getUrl": "/api/account",
+            "field": "balance",
+            "min": 0
+          },
+          "status": "fail",
+          "findingIds": [
+            "RB003"
+          ],
+          "evidence": [
+            "balance: -200",
+            "floor: 0",
+            "statuses: 200×50"
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "id": "RB003",
+          "severity": "error",
+          "title": "Conservation violated: balance dropped below 0",
+          "detail": "Stale check-then-act logic let parallel mutations overdraw balance (observed: -200, floor: 0). Classic double-spend shape.",
+          "evidence": [
+            "floor: 0",
+            "observed: -200"
+          ],
+          "fix": "Perform the guard and the decrement atomically (conditional UPDATE … WHERE balance >= amount, or SELECT … FOR UPDATE).",
+          "docsPath": "docs/index.md#rb003",
+          "scenario": "transfer-overdraft"
+        }
+      ]
+    },
+    {
+      "name": "enqueue-sequence-monotonicity",
+      "description": "50 parallel enqueues must produce a strictly increasing sequence",
+      "setup": [
+        {
+          "method": "POST",
+          "path": "/api/reset",
+          "status": 200
+        }
+      ],
+      "burst": [
+        {
+          "index": 0,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.1,
+          "offsetMs": 0,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 1,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 2,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 3,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 4,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 5,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 6,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 7,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 8,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 9,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 10,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 11,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 12,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 13,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 14,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.1,
+          "offsetMs": 0.1,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 15,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.1,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 16,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.1,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 17,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 18,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 19,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 20,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 21,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 22,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 23,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 24,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 25,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 26,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 27,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 28,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.2,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 29,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.3,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 30,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.3,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 31,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.3,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 32,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.3,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 33,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.3,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 34,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.3,
+          "offsetMs": 0.2,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 35,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.3,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 36,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.3,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 37,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.3,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 38,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.3,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 39,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.3,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 40,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.4,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 41,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.4,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 42,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.4,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 43,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.4,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 44,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.4,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 45,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.4,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 46,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.4,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 47,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.4,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 48,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.4,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"seq\":1}"
+        },
+        {
+          "index": 49,
+          "status": 200,
+          "ok": true,
+          "durationMs": 16.4,
+          "offsetMs": 0.3,
+          "body": "{\"ok\":true,\"seq\":1}"
+        }
+      ],
+      "invariants": [
+        {
+          "spec": {
+            "type": "monotonic",
+            "getUrl": "/api/events",
+            "field": "events.seq"
+          },
+          "status": "fail",
+          "findingIds": [
+            "RB004"
+          ],
+          "evidence": [
+            "items: 50",
+            "#0:1 → #1:1",
+            "#1:1 → #2:1",
+            "#2:1 → #3:1",
+            "#3:1 → #4:1",
+            "#4:1 → #5:1"
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "id": "RB004",
+          "severity": "error",
+          "title": "Monotonicity violated: sequence is not strictly increasing",
+          "detail": "The events.seq sequence contains duplicates or decreases — parallel appends raced on the counter.",
+          "evidence": [
+            "#0:1 → #1:1",
+            "#1:1 → #2:1",
+            "#2:1 → #3:1",
+            "#3:1 → #4:1",
+            "#4:1 → #5:1"
+          ],
+          "fix": "Generate sequence values atomically (DB sequence / AUTOINCREMENT / INCR) instead of read-increment-write.",
+          "docsPath": "docs/index.md#rb004",
+          "scenario": "enqueue-sequence-monotonicity"
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "RB001",
+      "severity": "error",
+      "title": "Lost update: state does not match successful mutations",
+      "detail": "After the burst, coupon-redeem-lost-update's observed value (1) does not equal the number of 2xx responses (50). Some writes were lost to read-modify-write races.",
+      "evidence": [
+        "2xx responses: 50",
+        "observed value: 1",
+        "status histogram: 200×50"
+      ],
+      "fix": "Wrap the mutation in a transaction or row lock (SELECT … FOR UPDATE), or use an atomic UPDATE … SET x = x + 1.",
+      "docsPath": "docs/index.md#rb001",
+      "scenario": "coupon-redeem-lost-update"
+    },
+    {
+      "id": "RB002",
+      "severity": "error",
+      "title": "Uniqueness violated: duplicate identifiers handed out",
+      "detail": "Multiple 2xx responses returned the same identifier — double-clicks and parallel requests create duplicates.",
+      "evidence": [
+        "\"rc-1\" returned 50×"
+      ],
+      "fix": "Enforce uniqueness with a DB unique constraint, or derive ids inside the same transaction as the insert.",
+      "docsPath": "docs/index.md#rb002",
+      "scenario": "receipt-uniqueness-races"
+    },
+    {
+      "id": "RB003",
+      "severity": "error",
+      "title": "Conservation violated: balance dropped below 0",
+      "detail": "Stale check-then-act logic let parallel mutations overdraw balance (observed: -200, floor: 0). Classic double-spend shape.",
+      "evidence": [
+        "floor: 0",
+        "observed: -200"
+      ],
+      "fix": "Perform the guard and the decrement atomically (conditional UPDATE … WHERE balance >= amount, or SELECT … FOR UPDATE).",
+      "docsPath": "docs/index.md#rb003",
+      "scenario": "transfer-overdraft"
+    },
+    {
+      "id": "RB004",
+      "severity": "error",
+      "title": "Monotonicity violated: sequence is not strictly increasing",
+      "detail": "The events.seq sequence contains duplicates or decreases — parallel appends raced on the counter.",
+      "evidence": [
+        "#0:1 → #1:1",
+        "#1:1 → #2:1",
+        "#2:1 → #3:1",
+        "#3:1 → #4:1",
+        "#4:1 → #5:1"
+      ],
+      "fix": "Generate sequence values atomically (DB sequence / AUTOINCREMENT / INCR) instead of read-increment-write.",
+      "docsPath": "docs/index.md#rb004",
+      "scenario": "enqueue-sequence-monotonicity"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "info": 0,
+    "total": 4
+  }
+}

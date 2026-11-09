@@ -1,0 +1,33 @@
+name: 'QueueLens audit gate'
+description: 'Fail PRs when the queue topology drifts — orphan consumers, black-hole producers, missing failure handlers, cron pileups.'
+branding:
+  icon: 'radio'
+  color: 'green'
+
+inputs:
+  path:
+    description: 'Directory to audit'
+    required: false
+    default: '.'
+  fail-on:
+    description: 'Severity threshold: error | warning | info'
+    required: false
+    default: 'error'
+  baseline:
+    description: 'Optional baseline file to grandfather known debt'
+
+runs:
+  using: 'composite'
+  steps:
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: latest
+    - shell: bash
+      run: bun install
+      working-directory: ${{ github.action_path }}/../..
+    - shell: bash
+      run: |
+        ARGS="--fail-on ${{ inputs.fail-on }}"
+        if [ -n "${{ inputs.baseline }}" ]; then ARGS="$ARGS --baseline ${{ inputs.baseline }}"; fi
+        bun packages/cli/src/index.ts audit "${{ inputs.path }}" $ARGS
+      working-directory: ${{ github.action_path }}/../..

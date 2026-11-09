@@ -1,0 +1,15 @@
+{
+  "name": "@queuelens/fixture-demo-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Fixture with deliberately broken queue topologies — QueueLens's verification corpus (scanned, never executed).",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/amqplib": "^0.10.5",
+    "amqplib": "^0.10.4",
+    "bullmq": "^5.0.0"
+  },
+  "license": "MIT"
+}

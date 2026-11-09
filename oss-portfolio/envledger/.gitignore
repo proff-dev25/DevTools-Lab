@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.next/
+*.tsbuildinfo
+.env
+!.env.example
+envledger.snapshot.json
+envledger.baseline.json
+*.sarif.json
+.DS_Store

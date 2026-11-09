@@ -1,0 +1,17 @@
+{
+  "name": "@racebench/engine",
+  "version": "0.1.0",
+  "description": "Pure, deterministic core of RaceBench — burst runner, invariant evaluation, concurrency audit.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "ts-morph": "^28.0.0"
+  },
+  "license": "MIT"
+}

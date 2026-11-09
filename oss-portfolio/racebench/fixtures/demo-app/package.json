@@ -1,0 +1,10 @@
+{
+  "name": "@racebench/fixture-demo-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Routes file for audit-mode verification (scanned statically, never executed).",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "license": "MIT"
+}

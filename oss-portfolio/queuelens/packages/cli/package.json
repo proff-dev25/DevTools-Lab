@@ -1,0 +1,18 @@
+{
+  "name": "@queuelens/cli",
+  "version": "0.1.0",
+  "description": "QueueLens command line — scan, graph, audit gate, live Redis probe.",
+  "type": "module",
+  "bin": {
+    "queuelens": "./bin/queuelens.mjs"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@queuelens/engine": "workspace:*",
+    "commander": "^12.1.0",
+    "tsx": "^4.19.0"
+  },
+  "license": "MIT"
+}
