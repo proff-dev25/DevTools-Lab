@@ -479,3 +479,17 @@ main {
   .topbar { padding: 10px 12px; }
   main { padding: 16px 12px; }
 }
+
+/* ── Pro features: export row / scan history ────────────────── */
+.export-row { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.history-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; max-height: 240px; overflow-y: auto; }
+.history-item {
+  display: flex; justify-content: space-between; gap: 12px; align-items: baseline;
+  width: 100%; text-align: left; cursor: pointer;
+  background: rgba(139, 152, 169, 0.06);
+  border: 1px solid var(--border, #1e2936); border-radius: 8px;
+  padding: 8px 10px; color: var(--text, #e6edf3); font: inherit;
+}
+.history-item:hover { border-color: var(--accent, #f59e0b); background: rgba(245, 158, 11, 0.07); }
+.history-target { font: 12.5px/1.4 ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
+.history-meta { color: var(--muted, #8b98a9); font-size: 11.5px; font-family: ui-monospace, Menlo, monospace; white-space: nowrap; }

@@ -53,7 +53,10 @@ Severity order: `critical > high > medium > low > info`.
 | --- | --- |
 | `GET /api/health` | `{ok, name, version, uptimeSec}` |
 | `GET /api/report` | Full report (meta, nodes, edges, repeatables, findings, mermaid, stats). |
-| `POST /api/scan` | Re-scan the demo fixture, return a fresh report. |
+| `POST /api/scan` | Scan — `{"path": "/any/project"}` audits any folder (omitting `path` rescans the demo fixture); returns a fresh report. |
+| `POST /api/scan/reset` | Restore the bundled demo fixture as the scan target. |
+| `GET /api/history` | Last 8 scans, newest first (`{entries: [{id, at, target, summary, report}]}`). |
+| `GET /api/export?format=json\|md` | Download the current report as an attachment. |
 | `GET /api/graph` | `{nodes, edges, mermaid}` |
 | `GET /api/explain/:queue` | Deep-dive on one queue/exchange (404 JSON if unknown). |
 | `POST /api/probe` | `{redisUrl?}` → `{status: ok\|unreachable\|skipped, queues?, message?}` — never throws. |
@@ -86,3 +89,32 @@ names with live Redis counters (existing Redis URL input).
 
 - API: `POST /api/scan` with `{"path": "/path/to/project"}` (400 with an actionable message when invalid); `POST /api/scan/reset` returns to the demo fixture.
 - CLI parity: `queuelens scan /path/to/project` produces the same topology + findings.
+
+## Pro features
+
+### New rule: Q008 — duplicate queue declaration (low)
+
+The same queue name declared via `new Queue(...)` in more than one location is flagged:
+duplicate declarations drift apart over time (options, prefixes, connection config) until
+production discovers the mismatch.
+
+- Finding id: `Q008:<queue>` · severity: low · fix: "Declare each queue once in a shared module and import it everywhere."
+- The demo fixture declares each queue exactly once, so its golden output is unchanged.
+
+### Scan history
+
+Every scan — boot, demo restore or "scan any project" — is recorded in an in-memory ring
+buffer (last 8). The Topology view's **Recent scans** card lists them (target, time, node +
+finding summary); clicking an entry reopens that full report (graph, findings, mermaid).
+
+- API: `GET /api/history` → `{ entries: [{ id, at, target, summary, report }] }` (newest first).
+
+### Report export
+
+Download the current report from the Scan card:
+
+- `⬇ JSON` → `queuelens-report.json` (full machine-readable report).
+- `⬇ MD` → `queuelens-report.md` (GitHub-ready Markdown: topology stats, findings table, mermaid diagram).
+- API: `GET /api/export?format=json` or `GET /api/export?format=md`
+  (served with `Content-Disposition: attachment`).
+- CLI parity: `queuelens scan <dir> --out report.json` already writes the same JSON.

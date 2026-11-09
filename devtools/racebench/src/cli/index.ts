@@ -3,7 +3,8 @@
  * Exit codes: 0 = no failures, 1 = any fail/error, 2 = usage error.
  */
 import { Command } from "commander";
-import { resolve } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import type { ChildProcess } from "node:child_process";
 import {
   VERSION,
@@ -65,10 +66,19 @@ function printReport(report: RunReport): void {
     if (r.error) {
       console.log(`    ${paint(C.yellow, "→ " + r.error)}`);
     }
+    if (r.latency) {
+      console.log(
+        paint(
+          C.dim,
+          `    latency min ${r.latency.min}ms · p50 ${r.latency.p50}ms · p95 ${r.latency.p95}ms · max ${r.latency.max}ms`,
+        ),
+      );
+    }
   }
   const s = report.stats;
   console.log(
-    `\n${paint(C.bold, `${s.pass} pass · ${s.fail} fail · ${s.error} error`)} · ${s.totalRequests} requests · ${(s.durationMs / 1000).toFixed(2)}s`,
+    `\n${paint(C.bold, `${s.pass} pass · ${s.fail} fail · ${s.error} error`)} · ${s.totalRequests} requests · ${(s.durationMs / 1000).toFixed(2)}s` +
+      (s.latency ? paint(C.dim, ` · p50 ${s.latency.p50}ms · p95 ${s.latency.p95}ms`) : ""),
   );
 }
 
@@ -86,8 +96,9 @@ program
   .requiredOption("--config <path>", "scenario suite path, or 'demo' for the bundled suite")
   .option("--scenario <name...>", "only run scenarios whose name contains these substrings")
   .option("--json", "print the full JSON report instead of the human summary")
+  .option("--out <file>", "write the full JSON report to this file (works with or without --json)")
   .option("--base-url <url>", "override the suite baseUrl")
-  .action(async (opts: { config: string; scenario?: string[]; json?: boolean; baseUrl?: string }) => {
+  .action(async (opts: { config: string; scenario?: string[]; json?: boolean; out?: string; baseUrl?: string }) => {
     const suite = loadSuiteOrExit(resolveSuitePath(opts.config));
     const baseUrl = opts.baseUrl ?? suite.baseUrl;
 
@@ -107,6 +118,12 @@ program
       if (child) child.kill("SIGTERM");
     }
 
+    if (opts.out) {
+      const outPath = resolve(opts.out);
+      mkdirSync(dirname(outPath), { recursive: true });
+      writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`);
+      console.error(paint(C.dim, `report written to ${outPath}`));
+    }
     if (opts.json) {
       console.log(JSON.stringify(report, null, 2));
     } else {

@@ -127,6 +127,8 @@ reachable, runs, then kills only the child it spawned.
 | GET | `/api/fixture/status` | `{running, pid, port}` |
 | POST | `/api/fixture/start` | spawn the demo fixture on :3112 |
 | POST | `/api/fixture/stop` | stop the fixture this server spawned |
+| GET | `/api/history` | last 8 runs, newest first (`{entries: [{id, at, target, summary, report}]}`) |
+| GET | `/api/export?format=json\|md` | download the last report as an attachment |
 | GET | `/api/docs` | `{markdown, html}` — DOCS.md rendered by the escape-first renderer |
 
 All responses are `Cache-Control: no-store`. The SPA host substitutes `__XT_PORT__` in
@@ -245,4 +247,49 @@ The Run tab has a **Target API** card with two modes:
 
 - API: `POST /api/run` accepts a full `config` TargetConfig, or `configPath` (path to a
   `pageproof.config.json` on this machine), plus the existing `invariants`/`endpoints` subset filters. Invalid input → 400 with an actionable message.
-- CLI parity: `pageproof probe --config /path/to/pageproof.config.json` runs the same invariants.
+- CLI parity: `pageproof run --config /path/to/pageproof.config.json` runs the same invariants against
+  your API (add `--base-url <url>` to override the target URL at runtime).
+
+## Pro features
+
+### Auth headers for custom targets
+
+Custom targets can now carry `headers` — an object of string → string merged into
+**every** request the engine makes (page fetches, resets, writer inserts), so paginated
+APIs behind tokens can be proved:
+
+```json
+{
+  "name": "my-api",
+  "baseUrl": "https://api.example.com",
+  "headers": { "Authorization": "Bearer <token>", "X-Tenant": "acme" },
+  "endpoints": [ … ]
+}
+```
+
+- UI: **Custom API** form has a *Headers (JSON, optional)* field (validated client-side).
+- Server: `POST /api/run` accepts `config.headers` (400 with an actionable message when malformed).
+- CLI: any `pageproof.config.json` with a `headers` object works as-is — same engine.
+
+### Run history
+
+Every run — boot demo, custom target, or invariant subset — is recorded in an in-memory
+ring buffer (last 8). The Run tab's **Recent runs** card lists them (target, time,
+pass/fail summary); clicking an entry reopens that report in the Results tab.
+
+- API: `GET /api/history` → `{ entries: [{ id, at, target, summary, report }] }` (newest first).
+
+### Report export
+
+Download the current report from the Results tab:
+
+- `⬇ JSON` → `pageproof-report.json` (full machine-readable RunReport).
+- `⬇ MD` → `pageproof-report.md` (GitHub-ready Markdown: summary, per-endpoint findings).
+- API: `GET /api/export?format=json` or `GET /api/export?format=md`
+  (served with `Content-Disposition: attachment`).
+
+### CLI addition
+
+```bash
+pageproof run --config demo --out report.json   # write the RunReport JSON to a file
+```

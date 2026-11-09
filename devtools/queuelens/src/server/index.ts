@@ -5,7 +5,7 @@ import express from 'express';
 import { explainQueue, scan, VERSION } from '../engine/index';
 import { probe } from '../engine/probe';
 import type { QueueLensReport } from '../engine/types';
-import { renderMarkdown } from '../md';
+import { renderMarkdown, reportToMarkdown } from '../md';
 /**
  * QueueLens web UI + JSON API (CLI ⇄ UI parity).
  * Every package-owned path is resolved via import.meta.url — never process.cwd().
@@ -24,8 +24,40 @@ const INDEX_HTML = fileURLToPath(new URL('../ui/index.html', import.meta.url));
 
 let lastReport: QueueLensReport | null = null;
 let bootError: string | null = null;
+
+/* ---------------- scan history (pro feature, in-memory, newest first) ---------------- */
+
+interface HistoryEntry {
+  id: number;
+  at: string;
+  target: string;
+  summary: string;
+  report: QueueLensReport;
+}
+const HISTORY_LIMIT = 8;
+const history: HistoryEntry[] = [];
+let historySeq = 0;
+
+function recordScan(report: QueueLensReport): void {
+  history.unshift({
+    id: ++historySeq,
+    at: report.meta.generatedAt,
+    target: report.meta.dir,
+    summary: `${report.nodes.length} nodes · ${report.findings.length} finding(s) · ${report.meta.filesScanned} files`,
+    report,
+  });
+  if (history.length > HISTORY_LIMIT) history.pop();
+}
+
+function remember(report: QueueLensReport): QueueLensReport {
+  lastReport = report;
+  recordScan(report);
+  return report;
+}
+
 try {
   lastReport = await scan(FIXTURE_DIR);
+  recordScan(lastReport);
 } catch (err) {
   bootError = err instanceof Error ? err.message : String(err);
   console.warn(`[queuelens] boot scan failed (non-fatal): ${bootError}`);
@@ -86,7 +118,7 @@ api.post('/scan', async (req, res) => {
       }
     }
     lastReport = await scan(target);
-    res.json(lastReport);
+    res.json(remember(lastReport));
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
   }
@@ -95,7 +127,31 @@ api.post('/scan', async (req, res) => {
 api.post('/scan/reset', async (_req, res) => {
   try {
     lastReport = await scan(FIXTURE_DIR); // back to the bundled demo fixture
-    res.json(lastReport);
+    res.json(remember(lastReport));
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+});
+
+api.get('/history', (_req, res) => {
+  res.json({
+    entries: history.map((e) => ({ id: e.id, at: e.at, target: e.target, summary: e.summary, report: e.report })),
+  });
+});
+
+api.get('/export', async (req, res) => {
+  try {
+    const report = await getReport();
+    const format = req.query.format === 'md' ? 'md' : 'json';
+    if (format === 'md') {
+      res.set('Content-Type', 'text/markdown; charset=utf-8');
+      res.set('Content-Disposition', 'attachment; filename="queuelens-report.md"');
+      res.send(reportToMarkdown(report));
+      return;
+    }
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    res.set('Content-Disposition', 'attachment; filename="queuelens-report.json"');
+    res.send(JSON.stringify(report, null, 2));
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
   }

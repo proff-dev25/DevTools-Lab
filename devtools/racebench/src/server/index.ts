@@ -7,7 +7,7 @@ import express, { type Request, type Response } from "express";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { renderMarkdown } from "../md";
+import { renderMarkdown, reportToMarkdown } from "../md";
 import {
   VERSION,
   FIXTURE_PORT,
@@ -33,6 +33,30 @@ let fixtureChild: ChildProcess | null = null;
 let lastReport: RunReport | null = null;
 let runBusy = false;
 const bootedAt = Date.now();
+
+// ------------------------------------------------------ run history (pro) ----
+/** In-memory ring buffer of recent runs — newest first — for the UI history card. */
+interface HistoryEntry {
+  id: number;
+  at: string;
+  target: string;
+  summary: string;
+  report: RunReport;
+}
+const HISTORY_LIMIT = 8;
+const history: HistoryEntry[] = [];
+let historySeq = 0;
+
+function recordRun(report: RunReport): void {
+  history.unshift({
+    id: ++historySeq,
+    at: report.meta.generatedAt,
+    target: report.meta.baseUrl,
+    summary: `${report.stats.pass} pass · ${report.stats.fail} fail · ${report.stats.error} error · ${report.stats.totalRequests} req`,
+    report,
+  });
+  if (history.length > HISTORY_LIMIT) history.pop();
+}
 
 // ------------------------------------------------------ custom race suites ----
 /**
@@ -225,12 +249,36 @@ app.post("/api/run", async (req: Request, res: Response) => {
       ? req.body.scenarios.filter((s: unknown) => typeof s === "string" && s.length > 0)
       : undefined;
     lastReport = await runSuite(suite.baseUrl, suite.scenarios, subset);
+    recordRun(lastReport);
     res.json(lastReport);
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
   } finally {
     runBusy = false;
   }
+});
+
+app.get("/api/history", (_req: Request, res: Response) => {
+  res.json({
+    entries: history.map((e) => ({ id: e.id, at: e.at, target: e.target, summary: e.summary, report: e.report })),
+  });
+});
+
+app.get("/api/export", (req: Request, res: Response) => {
+  if (!lastReport) {
+    res.status(404).json({ error: "no report yet — run a suite first" });
+    return;
+  }
+  const format = req.query.format === "md" ? "md" : "json";
+  if (format === "md") {
+    res.set("Content-Type", "text/markdown; charset=utf-8");
+    res.set("Content-Disposition", 'attachment; filename="racebench-report.md"');
+    res.send(reportToMarkdown(lastReport));
+    return;
+  }
+  res.set("Content-Type", "application/json; charset=utf-8");
+  res.set("Content-Disposition", 'attachment; filename="racebench-report.json"');
+  res.send(JSON.stringify(lastReport, null, 2));
 });
 
 /** Raw bundled suite JSON — used by the UI scenario editor as the starting point. */
@@ -294,6 +342,7 @@ async function boot(): Promise<void> {
   try {
     const suite = loadSuite(bundledSuitePath());
     lastReport = await runSuite(suite.baseUrl, suite.scenarios);
+    recordRun(lastReport);
     console.log(`initial suite run complete: ${lastReport.stats.pass} pass · ${lastReport.stats.fail} fail`);
   } catch (err) {
     console.warn(`initial run failed (non-fatal): ${err instanceof Error ? err.message : String(err)}`);

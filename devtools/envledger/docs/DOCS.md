@@ -38,6 +38,10 @@ Code review catches none of this reliably. EnvLedger makes the whole contract vi
 | zod schema codegen | `codegen` | Codegen tab + copy button |
 | Full documentation | — | Docs tab (`GET /api/docs`) |
 | Re-scan on demand | re-run the command | Re-scan button (`POST /api/scan`) |
+| **Analyze any project (input)** | `scan /path/to/project` | **Analyze any project** card (Dashboard) + `POST /api/scan {"path": …}` |
+| Scan history | re-run per target | Recent scans card (`GET /api/history`) |
+| Report export | `scan --json --out <file>` | `⬇ JSON` / `⬇ MD` buttons (`GET /api/export`) |
+| `.env.example` generator | `dotenv [dir]` | Codegen tab second mode (`GET /api/codegen/dotenv`) |
 
 ## 4. Architecture
 
@@ -111,6 +115,7 @@ The bundled fixture is deliberately broken: 12 findings — 4 critical, 3 high, 
 | `envledger baseline [dir]` | `--out <file>` (default `.envledger-baseline.json`) | Write current finding ids as `{"ids":[…]}` | 0, 2 |
 | `envledger matrix [dir]` | — | ASCII `✓`/`·` drift matrix | 0, 2 |
 | `envledger codegen [dir]` | `--out <file>` | Generate zod `env.schema.ts` (stdout or file) | 0, 2 |
+| `envledger dotenv [dir]` | `--out <file>` | Generate a ready-to-commit `.env.example` from scanned usage (stdout or file) | 0, 2 |
 
 Exit codes: **0** clean / within gate · **1** audit gate failed · **2** usage error (bad dir, bad baseline, unknown flag).
 
@@ -124,8 +129,12 @@ Paths: all tool-owned paths resolve via `import.meta.url` (never `process.cwd()`
 | --- | --- | --- |
 | GET | `/api/health` | `{ok: true, name: "envledger", version, uptimeSec, scannedAt}` |
 | GET | `/api/report` | Full `EnvLedgerReport` JSON (boot scan of `fixtures/demo-app`) |
-| POST | `/api/scan` | Re-scan the fixture, refresh the cache, return the fresh report |
+| POST | `/api/scan` | Re-scan and return the fresh report — `{"path": "/any/project"}` audits any folder (omitting `path` rescans the demo fixture) |
+| POST | `/api/scan/reset` | Restore the bundled demo fixture as the scan target |
 | GET | `/api/codegen` | `{file: "env.schema.ts", content}` |
+| GET | `/api/codegen/dotenv` | `{file: ".env.example", content}` — generated dotenv template |
+| GET | `/api/history` | Last 8 scans, newest first (`{entries: [{id, at, target, summary, report}]}`) |
+| GET | `/api/export?format=json\|md` | Download the current report as an attachment |
 | GET | `/api/docs` | `{markdown, html}` — this document rendered |
 | GET | `/` | The web UI (`__XT_PORT__` template placeholders replaced with the real port) |
 | * | unknown `/api/*` | JSON 404 |
@@ -225,7 +234,7 @@ The walker skips `node_modules/`, `.git/`, `dist/`, `build/`, `.next/`, `coverag
 
 **Why does E003 only fire for some compose keys?** Non-secret, non-CI compose keys (e.g. `REDIS_URL`) are deployment wiring rather than developer-facing contract; their failure modes are covered by E001/E002. Secret-classified and CI-declared keys *must* appear in `.env.example`, because anyone booting from the example file will miss them.
 
-**Does the web server only audit the fixture?** The bundled UI audits `fixtures/demo-app` by design so the demo is self-contained; the CLI audits any directory — pass absolute paths for external projects.
+**Does the web server only audit the fixture?** No. It boots on the bundled `fixtures/demo-app` so the demo is self-contained, but the Dashboard's **Analyze any project** card (or `POST /api/scan {"path": …}`) points it at any folder on this machine — the same deterministic engine the CLI runs. `POST /api/scan/reset` returns to the demo fixture at any time.
 
 **Does it leak secret values?** No. Values are read only to classify keys and detect placeholders; findings reference `file:line`, never print values.
 
@@ -254,3 +263,42 @@ codegen. **Demo fixture** restores the bundled example at any time.
 
 - API: `POST /api/scan` with `{"path": "/path/to/project"}` (400 with an actionable message when the path is missing/not a directory); `POST /api/scan/reset` returns to the demo fixture.
 - CLI parity: `envledger scan /path/to/project` does exactly the same scan.
+
+## Pro features
+
+### Scan history
+
+Every scan — boot, demo restore or "analyze any project" — is recorded in an in-memory
+ring buffer (last 8). The Dashboard's **Recent scans** card lists them (target, time,
+finding summary); clicking an entry reopens that full report instantly.
+
+- API: `GET /api/history` → `{ entries: [{ id, at, target, summary, report }] }` (newest first).
+
+### Report export
+
+Download the current report as a standalone file from the Dashboard toolbar.
+
+- `⬇ JSON` → `envledger-report.json` — the full machine-readable report.
+- `⬇ MD` → `envledger-report.md` — a GitHub-ready Markdown document (summary table,
+  findings table, drift matrix).
+- API: `GET /api/export?format=json` or `GET /api/export?format=md`
+  (served with `Content-Disposition: attachment`).
+
+### `.env.example` generator
+
+The Codegen tab now has two modes:
+
+- **env.schema.ts** — the original zod schema + `parseEnv()` helper.
+- **.env.example** — a ready-to-commit env template generated from the scanned usage:
+  one line per used key (sorted), each with a comment listing where it was declared,
+  its type guess, and an explicit warning on secret keys.
+
+- API: `GET /api/codegen/dotenv` → `{ file: ".env.example", content }`.
+- CLI parity: `envledger dotenv [dir] --out .env.example` (prints to stdout without `--out`).
+
+### CLI additions
+
+```bash
+envledger dotenv .                      # print .env.example to stdout
+envledger dotenv . --out .env.example   # write it next to your code
+```

@@ -57,7 +57,12 @@ export function makeContext(config: TargetConfig, endpoint: EndpointSpec): RunCo
   const baseUrl = config.baseUrl.replace(/\/+$/, "");
   const keyOf = (item: Record<string, unknown>) => String(item[endpoint.uniqueKey]);
 
-  const fetchHelper = <T>(path: string, init?: RequestInit) => timedFetch<T>(baseUrl, path, init);
+  // Config-level headers (e.g. Authorization) are merged into every request;
+  // init-level headers (like the writer's content-type) win on conflict.
+  const globalHeaders = config.headers ?? {};
+
+  const fetchHelper = <T>(path: string, init: RequestInit = {}) =>
+    timedFetch<T>(baseUrl, path, { ...init, headers: { ...globalHeaders, ...(init.headers ?? {}) } });
 
   const reset = async (): Promise<void> => {
     await fetchHelper(RESET_PATH, { method: "POST" });

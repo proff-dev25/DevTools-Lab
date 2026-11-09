@@ -183,8 +183,11 @@ Base: `http://localhost:3104` (override with `PORT`). All responses are JSON,
 | ----------------------- | ------ | -------------------------------------------------------------- |
 | `/api/health`           | GET    | `{ok, name, version, uptimeSec, fixtureRunning}`               |
 | `/api/scenarios`        | GET    | Suite metadata: names, fire specs, invariant one-liners.       |
-| `/api/run`              | POST   | `{scenarios?: string[]}` — run subset (default all). Returns `RunReport`; caches it as the last report. |
+| `/api/run`              | POST   | `{scenarios?: string[], suite?, suitePath?, baseUrl?}` — run a subset of the bundled suite, or a full custom suite / suite file / overridden base URL. Returns `RunReport`; caches it as the last report. Invalid input → 400 with an actionable message. |
 | `/api/report`           | GET    | Last `RunReport` (null before the first run).                  |
+| `/api/suite`            | GET    | Raw bundled demo suite — used to prefill the UI suite editor.  |
+| `/api/history`          | GET    | Last 8 runs, newest first (`{entries: [{id, at, target, summary, report}]}`). |
+| `/api/export`           | GET    | `?format=json\|md` — download the last report as an attachment. |
 | `/api/fixture/status`   | GET    | `{running, pid, port: 3113}`                                   |
 | `/api/fixture/start`    | POST   | Spawn the bundled fixture if not already up.                   |
 | `/api/fixture/stop`     | POST   | Kill the server-managed fixture child.                         |
@@ -316,3 +319,42 @@ The Scenarios tab has a **Race any API** card:
 - API: `POST /api/run` accepts a full `suite`, a `suitePath` (suite JSON on disk), and/or a
   `baseUrl` override, plus the existing `scenarios` subset filter. Invalid input → 400 with an actionable message. `GET /api/suite` returns the raw bundled suite for editor prefill.
 - CLI parity: `racebench run --config /path/to/suite.json --base-url http://host:port` runs the same engine.
+
+## Pro features
+
+### Latency percentiles
+
+Every fired request's duration is now aggregated into `min / p50 / p95 / max` latency stats:
+
+- Per scenario: `results[].latency` in the JSON report, printed by the CLI under each
+  scenario (`latency min 2ms · p50 4ms · p95 9ms · max 21ms`) and shown on every result
+  card in the UI.
+- Per run: `stats.latency` over ALL fired requests, shown in the results summary strip
+  (`p50/p95`) and the CLI summary line.
+
+This turns RaceBench from a correctness prover into a true bench: you can see not only
+*whether* the invariant held under N parallel requests, but *how much* latency the
+contention added.
+
+### Run history
+
+Every run — boot suite, scenario subset or custom suite — is recorded in an in-memory
+ring buffer (last 8). The Scenarios tab's **Recent runs** card lists them (target, time,
+pass/fail summary); clicking an entry reopens that report in the Results tab.
+
+- API: `GET /api/history` → `{ entries: [{ id, at, target, summary, report }] }` (newest first).
+
+### Report export
+
+Download the current report from the Results tab:
+
+- `⬇ JSON` → `racebench-report.json` (full machine-readable report incl. per-request timelines).
+- `⬇ MD` → `racebench-report.md` (GitHub-ready Markdown: summary, latency, per-scenario verdicts).
+- API: `GET /api/export?format=json` or `GET /api/export?format=md`
+  (served with `Content-Disposition: attachment`).
+
+### CLI addition
+
+```bash
+racebench run --config demo --out report.json   # write the full JSON report to a file
+```

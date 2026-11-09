@@ -50,6 +50,7 @@
   /* ---------- tabs (lazy) ---------- */
   const loaded = { scenarios: false, results: false, docs: false };
   const loaders = { scenarios: loadScenarios, results: loadResults, docs: loadDocs };
+  const state = { history: null };
 
   function activate(name) {
     document.querySelectorAll(".tab").forEach((b) => {
@@ -75,7 +76,9 @@
     panel.appendChild(fixtureCard(fixture));
     panel.appendChild(customRaceCard());
     panel.appendChild(scenarioListCard(suite));
+    panel.appendChild(historyCard());
     loaded.scenarios = true;
+    loadHistory();
   }
 
   /* ---------- Race any API (custom suite editor) ---------- */
@@ -147,6 +150,7 @@
         renderResults(report);
         loaded.results = true;
         activate("results");
+        loadHistory(); // refresh the Recent runs card with this run
       } catch (err) {
         statusEl.textContent = "✗ " + (err && err.message ? err.message : "run failed");
       } finally {
@@ -224,6 +228,7 @@
     renderResults(report);
     loaded.results = true;
     activate("results");
+    loadHistory(); // refresh the Recent runs card with this run
   }
 
   /* ---------- Results tab ---------- */
@@ -241,9 +246,104 @@
     loaded.results = true;
   }
 
+  /* ---------- Pro: history + export ---------- */
+  function historyCard() {
+    const card = el("div", "card");
+    card.id = "history-card";
+    const head = el("div", "row spread");
+    head.appendChild(el("h2", "scenario-name", "Recent runs"));
+    card.appendChild(head);
+    card.appendChild(
+      el("div", "muted", "The last runs across every target — click one to reopen its full report in the Results tab."),
+    );
+    const list = el("div", "history-list");
+    list.id = "history-list";
+    list.appendChild(el("div", "muted", "loading…"));
+    card.appendChild(list);
+    return card;
+  }
+
+  function renderHistory() {
+    const list = $("#history-list");
+    if (!list) return;
+    const entries = state.history || [];
+    list.innerHTML = "";
+    if (!entries.length) {
+      list.appendChild(el("div", "muted", "no runs recorded yet"));
+      return;
+    }
+    for (const e of entries) {
+      const t = String(e.at || "").replace("T", " ").slice(0, 19);
+      const btn = el("button", "history-item");
+      btn.type = "button";
+      btn.appendChild(el("span", "history-target", e.target));
+      btn.appendChild(el("span", "history-meta", `${t} · ${e.summary}`));
+      btn.addEventListener("click", () => {
+        renderResults(e.report);
+        loaded.results = true;
+        activate("results");
+      });
+      list.appendChild(btn);
+    }
+  }
+
+  async function loadHistory() {
+    try {
+      const data = await get("/api/history");
+      state.history = data.entries || [];
+      renderHistory();
+    } catch {
+      /* history is a pro feature — never break the scenarios tab over it */
+    }
+  }
+
+  async function downloadExport(format) {
+    const res = await fetch(`/api/export?format=${format}&XTransformPort=${PORT}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = format === "md" ? "racebench-report.md" : "racebench-report.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  function exportRow() {
+    const row = el("div", "export-row");
+    const mk = (format, label) => {
+      const b = el("button", "btn small", label);
+      b.type = "button";
+      b.addEventListener("click", async () => {
+        const old = b.textContent;
+        b.disabled = true;
+        b.textContent = "…";
+        try {
+          await downloadExport(format);
+          b.textContent = "✓ downloaded";
+        } catch {
+          b.textContent = "✗ failed";
+          showError(true);
+        } finally {
+          setTimeout(() => {
+            b.textContent = old;
+            b.disabled = false;
+          }, 1500);
+        }
+      });
+      return b;
+    };
+    row.appendChild(mk("json", "⬇ JSON"));
+    row.appendChild(mk("md", "⬇ MD"));
+    row.appendChild(el("span", "muted", "download the current report"));
+    return row;
+  }
+
   function renderResults(report) {
     const panel = $("#tab-results");
     panel.innerHTML = "";
+    panel.appendChild(exportRow());
     panel.appendChild(summaryStrip(report));
     for (const r of report.results) panel.appendChild(resultCard(r));
   }
@@ -262,6 +362,7 @@
     add("error", s.error, s.error > 0 ? "fail" : "");
     add("requests", s.totalRequests);
     add("duration", `${(s.durationMs / 1000).toFixed(2)}s`);
+    if (s.latency) add("p50/p95", `${s.latency.p50}ms / ${s.latency.p95}ms`);
     const gen = el("span", "k", `· ${report.meta.baseUrl}`);
     strip.appendChild(gen);
     return strip;
@@ -311,6 +412,15 @@
         `${r.durationMs}ms · ${(r.requests || []).length} requests · ${s2xx} 2xx / ${(r.requests || []).length - s2xx} non-2xx`,
       ),
     );
+    if (r.latency) {
+      card.appendChild(
+        el(
+          "div",
+          "mono dim stats-line",
+          `latency — min ${r.latency.min}ms · p50 ${r.latency.p50}ms · p95 ${r.latency.p95}ms · max ${r.latency.max}ms`,
+        ),
+      );
+    }
     return card;
   }
 

@@ -50,6 +50,20 @@ PORT=3101 bun src/server/index.ts               # web UI → http://localhost:31
 | `baseline [dir]` | `--out <file>` (default `.envledger-baseline.json`) | 0 / 2 |
 | `matrix [dir]` | — | 0 / 2 |
 | `codegen [dir]` | `--out <file>` | 0 / 2 |
+| `dotenv [dir]` | `--out <file>` | 0 / 2 |
+
+## Analyze any project
+
+The web UI's Dashboard has an **Analyze any project** card: type any project folder path on this machine and press **Analyze** — the same deterministic engine the CLI runs audits that project's env contract and re-renders the drift matrix, findings and codegen. **Demo fixture** restores the bundled example at any time.
+
+- API: `POST /api/scan {"path": "/path/to/project"}` · `POST /api/scan/reset`
+- CLI parity: `envledger scan /path/to/project` runs the identical scan
+
+## Pro features
+
+- **Scan history** — the last 8 scans (boot, demo, custom targets) with one-click reopen (`GET /api/history`)
+- **Report export** — `⬇ JSON` / `⬇ MD` GitHub-ready downloads from the Dashboard (`GET /api/export?format=json|md`)
+- **`.env.example` generator** — Codegen tab's second mode, or `envledger dotenv [dir] --out .env.example`
 
 ## Learn more
 

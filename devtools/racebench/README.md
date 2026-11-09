@@ -54,6 +54,23 @@ So the demo prints **`2 pass · 2 fail (expected demo outcome)`** and exits 0 �
 that is the proof RaceBench works. `racebench run` against your own API exits
 1 when an invariant actually fails.
 
+## Race any API
+
+The Scenarios tab's **Race any API** card: set the target **base URL**, edit the **scenario suite JSON**
+(prefilled with the bundled demo suite — keep the `setup[]` → `fire{count, request}` →
+`verify{request, field}` → `invariant{kind, …}` shape) and press **▶ Run suite**. **Reset to demo**
+restores the bundled suite.
+
+- API: `POST /api/run` accepts a full `suite`, a `suitePath` (suite JSON on disk), and/or a `baseUrl` override · `GET /api/suite` returns the raw demo suite for editor prefill
+- CLI parity: `racebench run --config /path/to/suite.json --base-url http://host:port` runs the same engine
+
+## Pro features
+
+- **Latency percentiles** — `min / p50 / p95 / max` per scenario and across the whole run, in the CLI output, the JSON report and every result card
+- **Run history** — the last 8 runs with one-click reopen in Results (`GET /api/history`)
+- **Report export** — `⬇ JSON` / `⬇ MD` GitHub-ready downloads (`GET /api/export?format=json|md`)
+- **`--out <file>`** — write the full JSON report to a file from the CLI
+
 ## Docs
 
 Full documentation — scenario spec reference, invariant table, architecture,

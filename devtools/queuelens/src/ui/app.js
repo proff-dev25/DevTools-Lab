@@ -484,6 +484,7 @@
       loadFindings();
       cache.loaded.findings = true;
     }
+    loadHistory(); // refresh the Recent scans card with this scan
   }
 
   function scanProject(path) {
@@ -527,6 +528,97 @@
   });
   $('scan-demo').addEventListener('click', scanDemo);
 
+  /* ---------- pro: export + scan history ---------- */
+
+  function injectExportRow() {
+    var card = $('scan-card');
+    if (!card || $('export-row')) return;
+    var row = el('div', { class: 'export-row', id: 'export-row' });
+    var mk = function (format, label) {
+      var b = el('button', { class: 'btn btn-small', type: 'button' }, label);
+      b.addEventListener('click', function () {
+        var old = b.textContent;
+        b.disabled = true;
+        b.textContent = '…';
+        fetch('/api/export?format=' + format + '&XTransformPort=' + window.XT_PORT)
+          .then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.blob();
+          })
+          .then(function (blob) {
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = format === 'md' ? 'queuelens-report.md' : 'queuelens-report.json';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+            b.textContent = '✓ downloaded';
+          })
+          .catch(function () {
+            showBanner('⚠ export failed — is the QueueLens server running?');
+            b.textContent = '✗ failed';
+          })
+          .finally(function () {
+            setTimeout(function () { b.textContent = old; b.disabled = false; }, 1500);
+          });
+      });
+      return b;
+    };
+    row.appendChild(mk('json', '⬇ JSON'));
+    row.appendChild(mk('md', '⬇ MD'));
+    row.appendChild(el('span', { class: 'hint' }, 'download the current report'));
+    card.appendChild(row);
+  }
+
+  function injectHistoryCard() {
+    var scanCard = $('scan-card');
+    if (!scanCard || $('history-card')) return;
+    var card = el('div', { class: 'card', id: 'history-card' });
+    card.appendChild(el('h2', null, 'Recent scans'));
+    card.appendChild(el('p', { class: 'hint' }, 'The last scans across every target — click one to reopen its full topology + findings.'));
+    var list = el('div', { class: 'history-list', id: 'history-list' });
+    list.appendChild(el('div', { class: 'hint' }, 'loading…'));
+    card.appendChild(list);
+    scanCard.insertAdjacentElement('afterend', card);
+  }
+
+  function renderHistory() {
+    var list = $('history-list');
+    if (!list) return;
+    var entries = cache.history || [];
+    if (!entries.length) {
+      list.innerHTML = '';
+      list.appendChild(el('div', { class: 'hint' }, 'no scans recorded yet'));
+      return;
+    }
+    list.innerHTML = '';
+    entries.forEach(function (e) {
+      var t = String(e.at || '').replace('T', ' ').slice(0, 19);
+      var btn = el('button', { class: 'history-item', type: 'button' });
+      btn.appendChild(el('span', { class: 'history-target' }, e.target));
+      btn.appendChild(el('span', { class: 'history-meta' }, t + ' · ' + e.summary));
+      btn.addEventListener('click', function () {
+        applyScannedReport(e.report);
+        var status = $('scan-status');
+        if (status) status.textContent = '✓ restored scan #' + e.id + ' — ' + e.target;
+      });
+      list.appendChild(btn);
+    });
+  }
+
+  function loadHistory() {
+    api('/api/history').then(function (data) {
+      cache.history = data.entries || [];
+      renderHistory();
+    }).catch(function () {
+      /* history is a pro feature — never break the topology view over it */
+    });
+  }
+
   /* ---------- boot ---------- */
+  injectExportRow();
+  injectHistoryCard();
+  loadHistory();
   activate('topology');
 })();

@@ -54,7 +54,20 @@ Exit codes: `0` ok · `1` findings/violations/unknown queue · `2` bad directory
 
 ## Web UI
 
-`PORT=3103 bun src/server/index.ts` → http://localhost:3103 — a vanilla SPA (Topology / Findings / Probe / Docs tabs) with full CLI ⇄ UI parity: SVG topology graph with problem-edge highlighting, severity-filtered finding cards, live probe, rendered docs. JSON API under `/api/*` (`/api/health`, `/api/report`, `POST /api/scan`, `/api/graph`, `/api/explain/:queue`, `POST /api/probe`, `/api/docs`). No CDNs, no build step.
+`PORT=3103 bun src/server/index.ts` → http://localhost:3103 — a vanilla SPA (Topology / Findings / Probe / Docs tabs) with full CLI ⇄ UI parity: SVG topology graph with problem-edge highlighting, severity-filtered finding cards, live probe, rendered docs. JSON API under `/api/*` (`/api/health`, `/api/report`, `POST /api/scan`, `/api/scan/reset`, `/api/history`, `/api/export`, `/api/graph`, `/api/explain/:queue`, `POST /api/probe`, `/api/docs`). No CDNs, no build step.
+
+## Scan any project
+
+The Topology tab's **Scan a project** card: type any project folder path on this machine and press **Scan project** — the static extractor parses that project's BullMQ / RabbitMQ topology and re-renders the graph, findings and mermaid export. **Demo fixture** restores the bundled example at any time, and the Probe tab joins the freshly scanned queue names with live Redis counters.
+
+- API: `POST /api/scan {"path": "/path/to/project"}` · `POST /api/scan/reset`
+- CLI parity: `queuelens scan /path/to/project` produces the same topology + findings
+
+## Pro features
+
+- **New rule Q008** — duplicate queue declaration across locations (low): `Q008:<queue>`
+- **Scan history** — the last 8 scans with one-click reopen (`GET /api/history`)
+- **Report export** — `⬇ JSON` / `⬇ MD` GitHub-ready downloads (`GET /api/export?format=json|md`)
 
 ## Limitations
 

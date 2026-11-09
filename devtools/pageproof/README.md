@@ -47,6 +47,23 @@ That table is the **expected demo outcome** — `pageproof demo` verifies it eve
 - **totals** — reported `total` equals walked rows (PP-009)
 - **stability** — reader pages while a writer inserts ×12; no dupes, no lost rows (PP-003/PP-004)
 
+## Prove any paginated API
+
+The Run tab's **Target API** card has two modes: **Demo fixture** (bundled, unchanged default) and
+**Custom API** — point PageProof at any paginated endpoint with base URL, path, mode (`offset` /
+`cursor`), param names, default limit, unique row key, an optional writer, and optional auth
+**headers** for APIs behind tokens. The endpoint must return `{ items, total, nextCursor? }`.
+
+- API: `POST /api/run` accepts a full `config`, a `configPath`, or the `invariants`/`endpoints` filters
+- CLI parity: `pageproof run --config ./your.config.json [--base-url <url>]` runs the same battery
+
+## Pro features
+
+- **Auth headers** — `config.headers` merged into every request the engine makes
+- **Run history** — the last 8 runs with one-click reopen in Results (`GET /api/history`)
+- **Report export** — `⬇ JSON` / `⬇ MD` GitHub-ready downloads (`GET /api/export?format=json|md`)
+- **`--out <file>`** — write the RunReport JSON to a file from the CLI
+
 ## Docs
 
 Full documentation, target-config guide and HTTP API reference: [`docs/DOCS.md`](docs/DOCS.md) —

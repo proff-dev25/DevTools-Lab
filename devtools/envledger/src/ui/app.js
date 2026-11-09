@@ -17,7 +17,10 @@
 
   const state = {
     report: null,
-    codegen: null,
+    codegenZod: null,
+    codegenDotenv: null,
+    codegenMode: "zod",
+    history: null,
     docs: null,
     filter: "all",
     loaded: { dashboard: false, findings: false, codegen: false, docs: false },
@@ -112,6 +115,8 @@
       " files · " + report.keys.length + " keys tracked</div>" +
       "</div>" +
       '<button class="btn" id="rescan" type="button">↻ Re-scan</button>' +
+      '<button class="btn ghost" id="export-json" type="button" title="Download the current report as JSON">⬇ JSON</button>' +
+      '<button class="btn ghost" id="export-md" type="button" title="Download the current report as Markdown">⬇ MD</button>' +
       "</div>" +
       '<div class="card target-card">' +
       '<h3 class="card-title">Analyze any project</h3>' +
@@ -122,6 +127,11 @@
       '<button class="btn ghost" id="scan-demo" type="button" title="Return to the bundled demo fixture">Demo fixture</button>' +
       "</div>" +
       '<div id="target-status" class="subtle" role="status"></div>' +
+      "</div>" +
+      '<div class="card" id="history-card">' +
+      '<h3 class="card-title">Recent scans</h3>' +
+      '<div class="subtle" style="margin-bottom:8px">The last scans across every target — click one to reopen its full report.</div>' +
+      '<div id="history-list" class="history-list"><div class="subtle">loading…</div></div>' +
       "</div>" +
       '<div class="stats">' +
       statCard("", "Total findings", s.total) +
@@ -157,6 +167,88 @@
     if (input) input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") onAnalyze();
     });
+    bindExportButtons();
+    loadHistory();
+  }
+
+  // ── Export (report download: JSON / Markdown) ───────────────
+  async function downloadExport(format) {
+    const res = await fetch("/api/export?format=" + format + "&XTransformPort=" + window.XT_PORT);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = format === "md" ? "envledger-report.md" : "envledger-report.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  function bindExportButtons() {
+    const bind = (id, format) => {
+      const btn = $(id);
+      if (!btn) return;
+      btn.addEventListener("click", async () => {
+        const label = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "…";
+        try {
+          await downloadExport(format);
+          btn.textContent = "✓ downloaded";
+        } catch (err) {
+          btn.textContent = "✗ failed";
+          showError(true);
+        } finally {
+          setTimeout(() => {
+            btn.textContent = label;
+            btn.disabled = false;
+          }, 1500);
+        }
+      });
+    };
+    bind("#export-json", "json");
+    bind("#export-md", "md");
+  }
+
+  // ── Recent scans (history) ──────────────────────────────────
+  function renderHistory(entries) {
+    const list = $("#history-list");
+    if (!list) return;
+    if (!entries || entries.length === 0) {
+      list.innerHTML = '<div class="subtle">no scans recorded yet</div>';
+      return;
+    }
+    list.innerHTML = entries
+      .map((e) => {
+        const t = String(e.at || "").replace("T", " ").slice(0, 19);
+        return (
+          '<button class="history-item" data-id="' + e.id + '" type="button">' +
+          '<span class="history-target">' + esc(e.target) + "</span>" +
+          '<span class="history-meta">' + esc(t) + " · " + esc(e.summary) + "</span>" +
+          "</button>"
+        );
+      })
+      .join("");
+    list.querySelectorAll(".history-item").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const entry = (state.history ?? []).find((x) => String(x.id) === btn.dataset.id);
+        if (!entry) return;
+        applyReport(entry.report);
+        const status = $("#target-status");
+        if (status) status.textContent = "✓ restored scan #" + entry.id + " — " + entry.target;
+      });
+    });
+  }
+
+  async function loadHistory() {
+    try {
+      const data = await api("/api/history");
+      state.history = data.entries ?? [];
+      renderHistory(state.history);
+    } catch (err) {
+      // history is a pro feature — never break the dashboard over it
+    }
   }
 
   function applyReport(report) {
@@ -164,11 +256,13 @@
     state.loaded.dashboard = true;
     state.loaded.findings = true;
     // Codegen output depends on the report — invalidate the cache.
-    state.codegen = null;
+    state.codegenZod = null;
+    state.codegenDotenv = null;
     state.loaded.codegen = false;
     setVersion(report.meta.version);
     renderDashboard(report);
     renderFindings(report);
+    loadHistory();
   }
 
   async function scanTarget(body, statusText) {
@@ -291,15 +385,37 @@
 
   // ── Codegen ─────────────────────────────────────────────────
   function renderCodegen(data) {
+    const isZod = state.codegenMode === "zod";
     panes.codegen.innerHTML =
       '<div class="toolbar">' +
       "<div>" +
       '<h2 class="h-title">Codegen</h2>' +
-      '<div class="subtle">' + esc(data.file) + " — zod schema generated from the scanned usage (E005 type guesses)</div>" +
+      '<div class="subtle">' + esc(data.file) +
+      (isZod
+        ? " — zod schema generated from the scanned usage (E005 type guesses)"
+        : " — ready-to-commit env template generated from the scanned usage") +
       "</div>" +
+      "</div>" +
+      '<div class="codegen-toggle">' +
+      '<button class="btn ghost' + (isZod ? " toggle-active" : "") + '" id="cg-zod" type="button">env.schema.ts</button>' +
+      '<button class="btn ghost' + (!isZod ? " toggle-active" : "") + '" id="cg-dotenv" type="button">.env.example</button>' +
       '<button class="btn ghost" id="copy-schema" type="button">⧉ Copy</button>' +
       "</div>" +
+      "</div>" +
       '<pre class="code" id="schema-pre">' + esc(data.content) + "</pre>";
+
+    const zodBtn = $("#cg-zod");
+    if (zodBtn) zodBtn.addEventListener("click", async () => {
+      state.codegenMode = "zod";
+      if (!state.codegenZod) state.codegenZod = await api("/api/codegen");
+      renderCodegen(state.codegenZod);
+    });
+    const dotenvBtn = $("#cg-dotenv");
+    if (dotenvBtn) dotenvBtn.addEventListener("click", async () => {
+      state.codegenMode = "dotenv";
+      if (!state.codegenDotenv) state.codegenDotenv = await api("/api/codegen/dotenv");
+      renderCodegen(state.codegenDotenv);
+    });
 
     const btn = $("#copy-schema");
     if (btn) {
@@ -351,9 +467,13 @@
         if (tab === "dashboard") renderDashboard(report);
         else renderFindings(report);
       } else if (tab === "codegen") {
-        const data = state.codegen ?? (await api("/api/codegen"));
-        state.codegen = data;
-        renderCodegen(data);
+        if (state.codegenMode === "zod" && !state.codegenZod) {
+          state.codegenZod = await api("/api/codegen");
+        }
+        if (state.codegenMode === "dotenv" && !state.codegenDotenv) {
+          state.codegenDotenv = await api("/api/codegen/dotenv");
+        }
+        renderCodegen(state.codegenMode === "zod" ? state.codegenZod : state.codegenDotenv);
       } else {
         const data = state.docs ?? (await api("/api/docs"));
         state.docs = data;

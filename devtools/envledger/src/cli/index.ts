@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { scan } from "../engine/index";
 import { findingsTable, getVersion, matrixTable, reportToJson, summaryLines } from "../engine/reporter";
-import { generateEnvSchema } from "../engine/codegen";
+import { generateEnvSchema, generateDotenvExample } from "../engine/codegen";
 import { isSeverity, severityRank } from "../engine/types";
 
 class UsageError extends Error {}
@@ -75,6 +75,7 @@ Examples:
   $ envledger baseline fixtures/demo-app --out /tmp/el-baseline.json
   $ envledger matrix fixtures/demo-app
   $ envledger codegen . --out src/env.schema.ts
+  $ envledger dotenv . --out .env.example
 
 Exit codes:
   0  clean / within gate
@@ -174,6 +175,24 @@ program
       console.log(`env.schema.ts written: ${outPath}`);
     } else {
       process.stdout.write(schema);
+    }
+  });
+
+program
+  .command("dotenv")
+  .description("generate a ready-to-commit .env.example from the scanned usage")
+  .argument("[dir]", "directory to scan", ".")
+  .option("--out <file>", "write .env.example to this file instead of stdout")
+  .action((dir: string, opts: { out?: string }) => {
+    const report = scan(resolveScanDir(dir));
+    const dotenv = generateDotenvExample(report);
+    if (opts.out) {
+      const outPath = resolveOutFile(opts.out);
+      mkdirSync(dirname(outPath), { recursive: true });
+      writeFileSync(outPath, dotenv);
+      console.log(`.env.example written: ${outPath}`);
+    } else {
+      process.stdout.write(dotenv);
     }
   });
 

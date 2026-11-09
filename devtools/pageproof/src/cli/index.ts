@@ -4,7 +4,7 @@
  * Exit codes: 0 = clean, 1 = any invariant failed, 2 = usage error.
  */
 import { Command, CommanderError } from "commander";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -141,8 +141,9 @@ program
   .option("--endpoint <name>", "restrict to a single endpoint by name")
   .option("--invariant <name...>", "restrict to these invariants (repeatable)")
   .option("--json", "emit the full RunReport as JSON")
+  .option("--out <file>", "write the RunReport JSON to this file (works with or without --json)")
   .option("--base-url <url>", "override the target baseUrl")
-  .action(async (opts: { config: string; endpoint?: string; invariant?: string[]; json?: boolean; baseUrl?: string }) => {
+  .action(async (opts: { config: string; endpoint?: string; invariant?: string[]; json?: boolean; out?: string; baseUrl?: string }) => {
     let child: ReturnType<typeof spawn> | null = null;
     try {
       const { config } = loadConfig(opts.config);
@@ -153,6 +154,12 @@ program
         endpoints: opts.endpoint ? [opts.endpoint] : undefined,
         invariants: opts.invariant,
       });
+      if (opts.out) {
+        const outPath = path.isAbsolute(opts.out) ? opts.out : path.resolve(opts.out);
+        mkdirSync(path.dirname(outPath), { recursive: true });
+        writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`);
+        console.error(C.dim(`report written to ${outPath}`));
+      }
       if (opts.json) {
         console.log(JSON.stringify(report, null, 2));
       } else {

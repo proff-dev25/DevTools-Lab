@@ -92,6 +92,14 @@ export interface InvariantSummary {
   actual?: number;
 }
 
+/** Latency percentiles (ms) computed from the fired requests' durations. */
+export interface LatencyStats {
+  min: number;
+  p50: number;
+  p95: number;
+  max: number;
+}
+
 export interface ScenarioResult {
   scenario: string;
   status: "pass" | "fail" | "error";
@@ -102,6 +110,8 @@ export interface ScenarioResult {
   evidence?: string;
   finding?: Finding;
   durationMs: number;
+  /** Latency percentiles over the fired requests (absent when nothing fired). */
+  latency?: LatencyStats;
   /** Populated when status === 'error'. */
   error?: string;
 }
@@ -120,5 +130,7 @@ export interface RunReport {
     error: number;
     totalRequests: number;
     durationMs: number;
+    /** Latency percentiles over ALL fired requests in the run (absent when none). */
+    latency?: LatencyStats;
   };
 }

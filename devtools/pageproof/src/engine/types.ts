@@ -39,6 +39,12 @@ export interface TargetConfig {
   baseUrl: string;
   endpoints: EndpointSpec[];
   writers: WriterSpec[];
+  /**
+   * Optional HTTP headers merged into EVERY request the engine makes
+   * (page fetches, resets, writer inserts) — e.g. auth for real APIs:
+   * `{ "Authorization": "Bearer …" }`. Per-request headers win on conflict.
+   */
+  headers?: Record<string, string>;
 }
 
 /** A single list response (contract: {items, total, nextCursor?}). */

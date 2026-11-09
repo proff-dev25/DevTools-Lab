@@ -1,7 +1,7 @@
-import type { Finding, Repeatable, ScanModel } from './types';
+import type { Finding, QueueDef, Repeatable, ScanModel } from './types';
 
 /**
- * Pure detection rules Q001..Q007. No IO — takes the scan model, returns findings.
+ * Pure detection rules Q001..Q008. No IO — takes the scan model, returns findings.
  * Finding ids are stable: `Q00X:<target>` (target = queue/exchange/worker name).
  *
  * Two documented spec adjustments (see docs/DOCS.md "Detection rules reference"):
@@ -170,6 +170,34 @@ export function applyRules(model: ScanModel, filesScanned: number): Finding[] {
       fix: 'Stagger schedules or add a lock.',
       file: a.file,
       line: a.line,
+    });
+  }
+
+  // ---- Q008 duplicate queue declaration (low) ----
+  // The same queue name declared via `new Queue(...)` in more than one location —
+  // the declarations drift apart over time (options, prefixes, connections).
+  // model.queues keeps every bullmq declaration; buildGraph() dedupes nodes by id,
+  // so the graph/mermaid output is unaffected by duplicates.
+  const declsByName = new Map<string, QueueDef[]>();
+  for (const q of model.queues) {
+    if (q.source !== 'bullmq') continue; // Q008 is about repeated `new Queue(...)` declarations
+    const arr = declsByName.get(q.name) ?? [];
+    arr.push(q);
+    declsByName.set(q.name, arr);
+  }
+  for (const [name, decls] of declsByName) {
+    if (decls.length < 2) continue;
+    const first = decls[0];
+    const last = decls[decls.length - 1];
+    push({
+      id: `Q008:${name}`,
+      code: 'Q008',
+      severity: 'low',
+      title: `Queue "${name}" declared ${decls.length} times`,
+      message: `Queue "${name}" is declared at ${first.file}:${first.line} and again at ${last.file}:${last.line} — duplicate declarations drift apart (options, prefixes, connection config) until production discovers the mismatch.`,
+      fix: 'Declare each queue once in a shared module and import it everywhere.',
+      file: last.file,
+      line: last.line,
     });
   }
 

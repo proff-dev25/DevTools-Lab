@@ -15,7 +15,7 @@
       return r.json();
     });
 
-  const state = { configs: null, invariants: [], fixture: null, report: null, runLoaded: false, docsLoaded: false, running: false, targetMode: "demo" };
+  const state = { configs: null, invariants: [], fixture: null, report: null, runLoaded: false, docsLoaded: false, running: false, targetMode: "demo", history: null };
 
   const $ = (sel) => document.querySelector(sel);
   const esc = (s) =>
@@ -101,6 +101,7 @@
             <label class="field"><span>Writer path (optional)</span><input id="ct-wpath" type="text" spellcheck="false" placeholder="/api/items"></label>
             <label class="field"><span>Writer count</span><input id="ct-wcount" type="number" min="1" value="12"></label>
             <label class="field"><span>Writer interval ms</span><input id="ct-winterval" type="number" min="0" value="25"></label>
+            <label class="field" style="grid-column:1/-1"><span>Headers (JSON, optional — sent with every request, e.g. auth)</span><textarea id="ct-headers" rows="2" spellcheck="false" placeholder='{"Authorization": "Bearer <token>"}' style="width:100%;background:transparent;color:inherit;border:1px solid var(--border);border-radius:8px;padding:8px;font:12.5px/1.4 ui-monospace,Menlo,monospace"></textarea></label>
           </div>
           <div class="hint" style="margin-top:8px">The endpoint must return <span class="mono">{ items: [...], total: number, nextCursor? }</span>. Fill writer fields to test stability-under-concurrent-mutation.</div>
           <div id="ct-status" class="mono muted" style="margin-top:8px" role="status"></div>
@@ -138,7 +139,8 @@
         <div style="margin-top:14px">
           <button class="btn primary" id="run-btn">▶ Run invariants</button>
         </div>
-      </div>`;
+      </div>
+      ${historyCardHtml()}`;
 
     const demoBlock = $("#demo-target-block");
     if (demoBlock) {
@@ -154,6 +156,7 @@
       renderRunTab();
     });
     $("#run-btn").addEventListener("click", runInvariants);
+    loadHistory();
   }
 
   /** Build a TargetConfig from the custom form; returns null when invalid (status shown inline). */
@@ -177,6 +180,22 @@
     if (mode === "offset") endpoint.pageParam = val("#ct-pageparam") || "page";
     if (mode === "cursor") endpoint.cursorParam = val("#ct-cursorparam") || "cursor";
     const config = { name: "custom", baseUrl, endpoints: [endpoint], writers: [] };
+    const headersRaw = val("#ct-headers");
+    if (headersRaw) {
+      let parsed;
+      try {
+        parsed = JSON.parse(headersRaw);
+      } catch {
+        return fail('Headers must be valid JSON, e.g. {"Authorization": "Bearer …"}');
+      }
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+        return fail("Headers must be a JSON object of string → string");
+      }
+      for (const [k, v] of Object.entries(parsed)) {
+        if (typeof v !== "string") return fail(`Header "${k}" must be a string`);
+      }
+      config.headers = parsed;
+    }
     const wpath = val("#ct-wpath");
     if (wpath) {
       if (!wpath.startsWith("/")) return fail("Writer path must start with /");
@@ -226,6 +245,87 @@
       state.running = false;
       btn.disabled = false;
       btn.textContent = "▶ Run invariants";
+    }
+  }
+
+  // ------------------------------------------------ history + export (pro) ----
+  async function downloadExport(format) {
+    const res = await fetch("/api/export?format=" + format + "&XTransformPort=" + window.XT_PORT);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = format === "md" ? "pageproof-report.md" : "pageproof-report.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  function bindExportButtons(root) {
+    (root || document).querySelectorAll("[data-export]").forEach((btn) => {
+      const label = btn.textContent;
+      btn.addEventListener("click", async () => {
+        btn.disabled = true;
+        btn.textContent = "…";
+        try {
+          await downloadExport(btn.dataset.export);
+          btn.textContent = "✓ downloaded";
+        } catch {
+          btn.textContent = "✗ failed";
+          showBanner();
+        } finally {
+          setTimeout(() => {
+            btn.textContent = label;
+            btn.disabled = false;
+          }, 1500);
+        }
+      });
+    });
+  }
+
+  function historyCardHtml() {
+    return `
+      <div class="card">
+        <h2>Recent runs <span class="hint">last runs across every target — click one to reopen its report</span></h2>
+        <div id="history-list" class="history-list"><div class="muted">loading…</div></div>
+      </div>`;
+  }
+
+  function renderHistory() {
+    const list = $("#history-list");
+    if (!list) return;
+    const entries = state.history ?? [];
+    if (entries.length === 0) {
+      list.innerHTML = '<div class="muted">no runs recorded yet</div>';
+      return;
+    }
+    list.innerHTML = entries
+      .map(
+        (e) => `
+        <button class="history-item" data-id="${e.id}" type="button">
+          <span class="history-target">${esc(e.target)}</span>
+          <span class="history-meta">${esc(String(e.at || "").replace("T", " ").slice(0, 19))} · ${esc(e.summary)}</span>
+        </button>`,
+      )
+      .join("");
+    list.querySelectorAll(".history-item").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const entry = (state.history ?? []).find((x) => String(x.id) === btn.dataset.id);
+        if (!entry) return;
+        state.report = entry.report;
+        activateTab("results");
+      });
+    });
+  }
+
+  async function loadHistory() {
+    try {
+      const data = await api("/api/history");
+      state.history = data.entries ?? [];
+      renderHistory();
+    } catch {
+      // history is a pro feature — never break the run tab over it
     }
   }
 
@@ -362,7 +462,14 @@
         return `<h2 style="margin:20px 0 10px;font-size:15px">${esc(ep)} <span class="hint muted">endpoint results</span></h2>${cards}`;
       })
       .join("");
-    panel.innerHTML = summaryStrip(report) + grouped;
+    const exportRow = `
+      <div class="export-row">
+        <button class="btn small" data-export="json" type="button">⬇ JSON</button>
+        <button class="btn small" data-export="md" type="button">⬇ MD</button>
+        <span class="hint muted">download the current report</span>
+      </div>`;
+    panel.innerHTML = exportRow + summaryStrip(report) + grouped;
+    bindExportButtons(panel);
   }
 
   // ------------------------------------------------------------ docs tab ----

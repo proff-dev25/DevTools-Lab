@@ -88,15 +88,13 @@ export function scanBullmq(file: string, text: string, model: ScanModel, varMap:
 
   for (const m of text.matchAll(QUEUE_DECL)) {
     declIdx.add(m.index! + m[0].indexOf('new'));
-    if (!model.queues.some((q) => q.name === m[2])) {
-      model.queues.push({ name: m[2], file, line: lineAt(text, m.index!), source: 'bullmq' });
-    }
+    // NOTE: duplicates are INTENTIONALLY kept — rule Q008 flags duplicate
+    // declarations; buildGraph() dedupes nodes by id so the graph is unaffected.
+    model.queues.push({ name: m[2], file, line: lineAt(text, m.index!), source: 'bullmq' });
   }
   for (const m of text.matchAll(QUEUE_BARE)) {
     if (declIdx.has(m.index!)) continue;
-    if (!model.queues.some((q) => q.name === m[1])) {
-      model.queues.push({ name: m[1], file, line: lineAt(text, m.index!), source: 'bullmq' });
-    }
+    model.queues.push({ name: m[1], file, line: lineAt(text, m.index!), source: 'bullmq' });
   }
 
   // publishes: `queueVar.add('jobName', payload, opts)` for known queue vars (scan-wide var map)

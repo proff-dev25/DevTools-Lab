@@ -10,7 +10,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runTarget, registry, VERSION, type RunReport, type TargetConfig } from "../engine/index.js";
-import { mdToHtml } from "../md.js";
+import { mdToHtml, reportToMarkdown } from "../md.js";
 
 const PORT = Number(process.env.PORT) || 3102;
 const FIXTURE_PORT = 3112;
@@ -107,12 +107,53 @@ function validateTargetConfig(raw: unknown): TargetConfig {
     }) as TargetConfig["writers"];
   }
 
-  return { name: typeof c.name === "string" && c.name.trim() ? c.name.trim() : "custom", baseUrl, endpoints, writers };
+  return { name: typeof c.name === "string" && c.name.trim() ? c.name.trim() : "custom", baseUrl, endpoints, writers, headers: parseHeaders(c.headers) };
+}
+
+/**
+ * Optional `headers` — an object of string → string merged into every request
+ * the engine makes (auth for real APIs). Absent/empty → undefined (no change).
+ */
+function parseHeaders(raw: unknown): Record<string, string> | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error('invalid target config — "headers" must be an object of string → string');
+  }
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v !== "string") throw new Error(`invalid target config — headers["${k}"] must be a string`);
+    out[k] = v;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 let fixtureChild: ChildProcess | null = null;
 let lastReport: RunReport | null = null;
 let bootError: string | null = null;
+
+// ------------------------------------------------------- run history (pro) ----
+/** In-memory ring buffer of recent runs — newest first — for the UI history card. */
+interface HistoryEntry {
+  id: number;
+  at: string;
+  target: string;
+  summary: string;
+  report: RunReport;
+}
+const HISTORY_LIMIT = 8;
+const history: HistoryEntry[] = [];
+let historySeq = 0;
+
+function recordRun(report: RunReport): void {
+  history.unshift({
+    id: ++historySeq,
+    at: report.meta.generatedAt,
+    target: `${report.meta.target} (${report.meta.baseUrl})`,
+    summary: `${report.stats.pass} pass · ${report.stats.fail} fail · ${report.stats.warn} warn · ${report.stats.totalRequests} req`,
+    report,
+  });
+  if (history.length > HISTORY_LIMIT) history.pop();
+}
 
 // ------------------------------------------------------------- fixture ----
 async function fixtureUp(timeoutMs: number): Promise<boolean> {
@@ -206,11 +247,35 @@ app.post("/api/run", (req, res) => {
         endpoints: Array.isArray(body.endpoints) ? body.endpoints : undefined,
       });
       lastReport = report;
+      recordRun(report);
       res.json(report);
     })
     .catch((err: Error) => {
       res.status(500).json({ error: err.message });
     });
+});
+
+app.get("/api/history", (_req, res) => {
+  res.json({
+    entries: history.map((e) => ({ id: e.id, at: e.at, target: e.target, summary: e.summary, report: e.report })),
+  });
+});
+
+app.get("/api/export", (req, res) => {
+  if (!lastReport) {
+    res.status(404).json({ error: bootError ? `boot run failed: ${bootError}` : "no report yet — run the invariants first" });
+    return;
+  }
+  const format = req.query.format === "md" ? "md" : "json";
+  if (format === "md") {
+    res.set("Content-Type", "text/markdown; charset=utf-8");
+    res.set("Content-Disposition", 'attachment; filename="pageproof-report.md"');
+    res.send(reportToMarkdown(lastReport));
+    return;
+  }
+  res.set("Content-Type", "application/json; charset=utf-8");
+  res.set("Content-Disposition", 'attachment; filename="pageproof-report.json"');
+  res.send(JSON.stringify(lastReport, null, 2));
 });
 
 app.get("/api/report", (_req, res) => {
@@ -266,6 +331,7 @@ void (async () => {
     if (!ok) throw new Error("demo fixture did not become ready within 5s");
     const report = await runTarget(demoConfig);
     lastReport = report;
+    recordRun(report);
     console.log(`boot demo run complete: ${report.stats.pass} pass · ${report.stats.fail} fail · ${report.stats.warn} warn`);
   } catch (err) {
     bootError = (err as Error).message;

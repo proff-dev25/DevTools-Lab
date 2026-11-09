@@ -3,8 +3,8 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join, resolve } from "node:path";
 import { scan } from "../engine/index";
-import { generateEnvSchema } from "../engine/codegen";
-import { getVersion } from "../engine/reporter";
+import { generateEnvSchema, generateDotenvExample } from "../engine/codegen";
+import { getVersion, reportToMarkdown } from "../engine/reporter";
 import { renderMarkdown } from "../md";
 import type { EnvLedgerReport } from "../engine/types";
 
@@ -25,10 +25,36 @@ let scannedAt: string | null = null;
 /** Current scan target — "demo" until the user points the UI at another project. */
 let lastScanDir: string | null = null; // null = bundled demo fixture
 
+// ── SCAN HISTORY (in-memory ring buffer, newest first) ──────────────────────
+// Pro feature: every scan (boot, demo restore or "analyze any project") is
+// recorded so the UI can list and revisit recent reports.
+interface HistoryEntry {
+  id: number;
+  at: string;
+  target: string;
+  summary: string;
+  report: EnvLedgerReport;
+}
+const HISTORY_LIMIT = 8;
+const history: HistoryEntry[] = [];
+let historySeq = 0;
+
+function recordHistory(report: EnvLedgerReport): void {
+  history.unshift({
+    id: ++historySeq,
+    at: report.meta.generatedAt,
+    target: report.meta.dir,
+    summary: `${report.stats.total} finding(s) · ${report.keys.length} keys · ${report.meta.filesScanned} files`,
+    report,
+  });
+  if (history.length > HISTORY_LIMIT) history.pop();
+}
+
 function runScan(): EnvLedgerReport {
   const report = scan(lastScanDir ?? FIXTURE_DIR);
   lastReport = report;
   scannedAt = report.meta.generatedAt;
+  recordHistory(report);
   return report;
 }
 
@@ -133,6 +159,43 @@ app.get(
   }),
 );
 
+// .env.example codegen — the second half of the Codegen tab toggle.
+app.get(
+  "/api/codegen/dotenv",
+  h((_req, res) => {
+    const report = lastReport ?? runScan();
+    res.json({ file: ".env.example", content: generateDotenvExample(report) });
+  }),
+);
+
+// Scan history — newest first; includes the full stored reports for one-click revisit.
+app.get(
+  "/api/history",
+  h((_req, res) => {
+    res.json({
+      entries: history.map((e) => ({ id: e.id, at: e.at, target: e.target, summary: e.summary, report: e.report })),
+    });
+  }),
+);
+
+// Report export — download the current report as JSON or Markdown.
+app.get(
+  "/api/export",
+  h((req, res) => {
+    const report = lastReport ?? runScan();
+    const format = req.query.format === "md" ? "md" : "json";
+    if (format === "md") {
+      res.set("Content-Type", "text/markdown; charset=utf-8");
+      res.set("Content-Disposition", 'attachment; filename="envledger-report.md"');
+      res.send(reportToMarkdown(report));
+      return;
+    }
+    res.set("Content-Type", "application/json; charset=utf-8");
+    res.set("Content-Disposition", 'attachment; filename="envledger-report.json"');
+    res.send(JSON.stringify(report, null, 2));
+  }),
+);
+
 app.get(
   "/api/docs",
   h((_req, res) => {
@@ -160,7 +223,7 @@ app.use(express.static(UI_DIR));
 app.use("/api", (_req, res) => {
   res.status(404).json({
     error: "not found",
-    hint: "try /api/health, /api/report, POST /api/scan, /api/codegen, /api/docs",
+    hint: "try /api/health, /api/report, POST /api/scan, /api/codegen, /api/codegen/dotenv, /api/history, /api/export?format=json|md, /api/docs",
   });
 });
 

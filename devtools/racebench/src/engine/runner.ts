@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { fireConcurrent, sendOnce, urlFor } from "./http";
 import { evaluateInvariant, pickPath, successCount } from "./invariants";
-import type { RequestRecord, RunReport, Scenario, ScenarioResult, Suite } from "./types";
+import type { LatencyStats, RequestRecord, RunReport, Scenario, ScenarioResult, Suite } from "./types";
 
 export const VERSION = "0.1.0";
 export const FIXTURE_PORT = 3113;
@@ -100,6 +100,17 @@ export function filterScenarios(scenarios: Scenario[], substrings?: string[]): S
   return scenarios.filter((s) => needles.some((n) => s.name.toLowerCase().includes(n)));
 }
 
+/**
+ * Latency percentiles (ms) over the fired requests. Nearest-rank on the sorted
+ * durations; undefined when nothing fired (e.g. setup errors).
+ */
+export function latencyOf(requests: RequestRecord[]): LatencyStats | undefined {
+  if (requests.length === 0) return undefined;
+  const ds = requests.map((r) => r.durationMs).sort((a, b) => a - b);
+  const at = (p: number): number => ds[Math.min(ds.length - 1, Math.round(p * (ds.length - 1)))];
+  return { min: ds[0], p50: at(0.5), p95: at(0.95), max: ds[ds.length - 1] };
+}
+
 export async function runScenario(baseUrl: string, scenario: Scenario): Promise<ScenarioResult> {
   const t0 = performance.now();
   const elapsed = () => Math.round(performance.now() - t0);
@@ -149,6 +160,7 @@ export async function runScenario(baseUrl: string, scenario: Scenario): Promise<
       evidence: evaluation.evidence,
       finding: evaluation.finding,
       durationMs: elapsed(),
+      latency: latencyOf(requests),
     };
     return result;
   } catch (err) {
@@ -176,6 +188,7 @@ export async function runSuite(baseUrl: string, scenarios: Scenario[], filter?: 
     error: results.filter((r) => r.status === "error").length,
     totalRequests: results.reduce((acc, r) => acc + r.requests.length, 0),
     durationMs: Math.round(performance.now() - t0),
+    latency: latencyOf(results.flatMap((r) => r.requests)),
   };
   return {
     meta: { tool: "racebench", version: VERSION, generatedAt: new Date().toISOString(), baseUrl },
