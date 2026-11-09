@@ -110,6 +110,7 @@ The bundled fixture is deliberately broken: 13 schedules · 5 findings — 1 hig
 | --- | --- | --- | --- |
 | `cronatlas scan [dir]` | `--json`, `--out <file>` | Print summary + census + findings (optionally JSON / write JSON) | 0, 2 |
 | `cronatlas census [dir]` | `--json` | The schedules table only — expression, humanized, kind, file:line, timezone, next 3 UTC runs | 0, 2 |
+| `cronatlas timeline [dir]` | `--hours <n>` (1–168, default 24), `--json` | The merged burst timeline for the next N hours — runs per hour, collision minutes (≥2 jobs in the same UTC minute), busiest hour, quiet hours | 0, 2 |
 | `cronatlas explain '<expr>'` | — | Humanize one expression + its next 5 UTC run times; a bad expression prints which field failed | 0, 2 |
 | `cronatlas audit [dir]` | `--max-severity <level>` (default `high`), `--baseline <file>` | Exit 1 if any finding at severity ≥ max survives the baseline | 0, 1, 2 |
 | `cronatlas baseline [dir]` | `--out <file>` (default `.cronatlas-baseline.json`) | Write current finding ids as `{"ids":[…]}` | 0, 2 |
@@ -132,7 +133,8 @@ Paths: all tool-owned paths resolve via `import.meta.url` (never `process.cwd()`
 | POST | `/api/scan/reset` | Restore the bundled demo fixture as the scan target |
 | GET | `/api/codegen` | `{file: "cron-atlas.ts", content}` |
 | GET | `/api/history` | Last 8 scans, newest first (`{entries: [{id, at, target, summary, report}]}`) |
-| GET | `/api/export?format=json\|md` | Download the current report as an attachment (`cronatlas-report.json` / `cronatlas-report.md`) |
+| GET | `/api/timeline?hours=N` | The burst timeline for the next N hours (1–168, default 24): `{meta, totals, perHour, collisions}` (`TimelineResult`) — collision minutes list every job firing in the same UTC minute |
+| GET | `/api/export?format=json\|md\|csv` | Download the current report as an attachment (`cronatlas-report.json` / `cronatlas-report.md` / `cronatlas-schedules.csv`) |
 | GET | `/api/docs` | `{markdown, html}` — this document rendered |
 | GET | `/` | The web UI (`__XT_PORT__` template placeholders replaced with the real port) |
 | * | unknown `/api/*` | JSON 404 |
@@ -141,10 +143,11 @@ HTML and API responses carry `Cache-Control: no-store`. The port comes from `pro
 
 ## 8. Web UI guide
 
-Four tabs, vanilla JS, no build step, no CDN:
+Five tabs, vanilla JS, no build step, no CDN:
 
-- **Schedules** — four stat cards (Total schedules / Invalid / Hot loops / DST risks), a Re-scan button, `⬇ JSON` / `⬇ MD` export buttons, the **Analyze any project** card (a text input for "Project folder to analyze" plus **Analyze** and **Demo fixture** buttons), the **Recent scans** card (click an entry to reopen its full report), and the full census table: expression, humanized cadence, kind badge, mono `file:line`, timezone, next 3 UTC runs, frequency chip, and ok/invalid status.
+- **Schedules** — four stat cards (Total schedules / Invalid / Hot loops / DST risks), a Re-scan button, `⬇ JSON` / `⬇ MD` / `⬇ CSV` export buttons, the **Analyze any project** card (a text input for "Project folder to analyze" plus **Analyze** and **Demo fixture** buttons), the **Recent scans** card (click an entry to reopen its full report), and the full census table: expression, humanized cadence, kind badge, mono `file:line`, timezone, next 3 UTC runs, frequency chip, and ok/invalid status.
 - **Findings** — severity filter chips (All / Critical / High / Medium / Low / Info) and one card per finding: severity-colored code chip, title, message, mono `file:line`, and a `→ Fix:` action line. An empty state appears when a filter matches nothing.
+- **Timeline** — the burst timeline & collision radar: an hours select (24/48/72/168) + refresh, four stat cards (Estimated runs / Collision minutes / Busiest hour / Quiet hours), a per-hour bar chart for the UTC window, and one card per collision minute listing every job that fires there (`expr — file:line`).
 - **Codegen** — the generated `cron-atlas.ts` in a scrollable `<pre>` with a copy button (Clipboard API with a `textarea` fallback).
 - **Docs** — `docs/DOCS.md`, rendered server-side by the dependency-free Markdown renderer.
 
@@ -159,6 +162,7 @@ Tab data is lazy-loaded on first open and cached in memory; skeletons show while
 | Findings | findings table | Finding cards | `findings[]` |
 | Explain / next runs | `explain` | census "NEXT 3 RUNS" column | `nextRuns()` |
 | Codegen | `codegen` | Codegen tab | `generateCronAtlas()` |
+| Burst timeline | `timeline` | Timeline tab | `buildTimeline()` + `cronMatches()` |
 | Docs | `docs/DOCS.md` | Docs tab | same file via `/api/docs` |
 
 ## 10. How it helps engineers — three concrete scenarios
@@ -285,7 +289,9 @@ Download the current report as a standalone file from the Schedules tab toolbar.
 - `⬇ JSON` → `cronatlas-report.json` — the full machine-readable report.
 - `⬇ MD` → `cronatlas-report.md` — a GitHub-ready Markdown document (summary table,
   findings table, schedules table).
-- API: `GET /api/export?format=json` or `GET /api/export?format=md`
+- `⬇ CSV` → `cronatlas-schedules.csv` — the schedule census as a spreadsheet-friendly table
+  (expression, kind, file, line, timezone, valid, interval, next 3 UTC runs, error).
+- API: `GET /api/export?format=json`, `?format=md` or `?format=csv`
   (served with `Content-Disposition: attachment`).
 
 ### CLI additions
@@ -293,5 +299,21 @@ Download the current report as a standalone file from the Schedules tab toolbar.
 ```bash
 cronatlas explain '*/15 * * * *'   # humanize one expression + next 5 UTC runs
 cronatlas census fixtures/demo-app # the schedules table only
+cronatlas timeline fixtures/demo-app --hours 48  # burst timeline + collision minutes
 cronatlas demo                     # scan the fixture + verify the golden counts
 ```
+
+## What's new in v0.2.0
+
+**Burst timeline & collision radar.** Until v0.2 CronAtlas computed next runs *per schedule*;
+the new Timeline answers the fleet-level question — *when do jobs fire together?*
+`cronatlas timeline` (or the Timeline tab) merges every valid schedule into one UTC window
+(1–168 hours, default 24), estimates runs per hour, and lists **collision minutes** where ≥2
+distinct schedules fire in the same minute — the minutes where a deploy, a backup and a digest
+can starve each other. Sub-minute BullMQ intervals contribute hourly run estimates only (the
+response's `windowNote` says so). Everything stays deterministic and UTC-based, like the census.
+
+- CLI: `cronatlas timeline [dir] --hours <n> --json`
+- API: `GET /api/timeline?hours=N` → `{meta, totals, perHour, collisions}` (`TimelineResult`)
+- UI: **Timeline** tab — hours select (24/48/72/168), per-hour bar chart, collision list
+- **CSV export** — `⬇ CSV` / `GET /api/export?format=csv` → `cronatlas-schedules.csv`

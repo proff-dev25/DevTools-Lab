@@ -1,5 +1,5 @@
 /* FlagScope UI — vanilla SPA. No build step, no CDNs, no dependencies.
- * Tabs: Matrix | Findings | Codegen | Docs.
+ * Tabs: Matrix | Findings | Cleanup | Codegen | Docs.
  * Tab data is lazy-loaded on first open and cached in memory.
  */
 (() => {
@@ -18,16 +18,19 @@
   const state = {
     report: null,
     codegen: null,
+    score: null,
+    cleanup: null,
     history: null,
     docs: null,
     filter: "all",
-    loaded: { matrix: false, findings: false, codegen: false, docs: false },
+    loaded: { matrix: false, findings: false, cleanup: false, codegen: false, docs: false },
   };
 
   const $ = (sel) => document.querySelector(sel);
   const panes = {
     matrix: $("#pane-matrix"),
     findings: $("#pane-findings"),
+    cleanup: $("#pane-cleanup"),
     codegen: $("#pane-codegen"),
     docs: $("#pane-docs"),
   };
@@ -114,6 +117,7 @@
       '<button class="btn" id="rescan" type="button">↻ Re-scan</button>' +
       '<button class="btn ghost" id="export-json" type="button" title="Download the current report as JSON">⬇ JSON</button>' +
       '<button class="btn ghost" id="export-md" type="button" title="Download the current report as Markdown">⬇ MD</button>' +
+      '<button class="btn ghost" id="export-csv" type="button" title="Download the lifecycle matrix as CSV">⬇ CSV</button>' +
       "</div>" +
       '<div class="card target-card">' +
       '<h3 class="card-title">Analyze any project</h3>' +
@@ -174,7 +178,8 @@
     const blob = await res.blob();
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = format === "md" ? "flagscope-report.md" : "flagscope-report.json";
+    a.download =
+      format === "md" ? "flagscope-report.md" : format === "csv" ? "flagscope-lifecycle.csv" : "flagscope-report.json";
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -205,6 +210,7 @@
     };
     bind("#export-json", "json");
     bind("#export-md", "md");
+    bind("#export-csv", "csv");
   }
 
   // ── Recent scans (history) ──────────────────────────────────
@@ -254,6 +260,10 @@
     // Codegen output depends on the report — invalidate the cache.
     state.codegen = null;
     state.loaded.codegen = false;
+    // Score + cleanup depend on the report too — same cache invalidation.
+    state.score = null;
+    state.cleanup = null;
+    state.loaded.cleanup = false;
     setVersion(report.meta.version);
     renderMatrix(report);
     renderFindings(report);
@@ -422,6 +432,92 @@
     }
   }
 
+  // ── Cleanup (hygiene score + cleanup plan) ──────────────────
+  const SEV_FOR_CODE = { F001: "high", F002: "medium", F003: "low", F004: "medium", F005: "info", F006: "medium" };
+  const GRADE_CHIP = { A: "pass", B: "pass", C: "medium", D: "high", F: "critical" };
+
+  function renderCleanup(score, plan) {
+    const b = score.breakdown;
+    const gradeCls = GRADE_CHIP[score.grade] ?? "pass";
+    const deductionRows = score.deductions.length
+      ? score.deductions
+          .map(
+            (d) =>
+              '<div class="deduction">' +
+              '<span class="code-chip ' + (SEV_FOR_CODE[d.code] ?? "info") + '">' + esc(d.code ?? "?") + "</span>" +
+              '<span class="deduction-reason">' + esc(d.reason) + " × " + d.count + "</span>" +
+              '<span class="deduction-total">−' + d.total + "</span>" +
+              "</div>",
+          )
+          .join("")
+      : '<div class="empty">No deductions — perfect flag hygiene. 🎉</div>';
+
+    panes.cleanup.innerHTML =
+      '<div class="toolbar">' +
+      "<div>" +
+      '<h2 class="h-title">Hygiene score &amp; cleanup plan</h2>' +
+      '<div class="subtle">scanned ' + esc(score.meta.dir) + " · FlagScope v" + esc(score.meta.version) +
+      " · score = 100 − weight × count per finding code</div>" +
+      "</div>" +
+      "</div>" +
+      '<div class="card score-card">' +
+      '<div class="score-row">' +
+      '<span class="score-value grade-' + String(score.grade).toLowerCase() + '">' + score.score + "</span>" +
+      '<span class="score-caption">/100</span>' +
+      '<span class="chip ' + gradeCls + '"><span class="dot"></span>grade ' + esc(score.grade) + "</span>" +
+      "</div>" +
+      '<div class="subtle" style="margin-top:8px">weights: F001 −12 · F002 −10 · F006 −6 · F003 −5 · F004 −4 · F005 −3 · ' +
+      "descriptions " + b.withDescription + " · ghost " + b.ghost + " · stale " + b.stale + "</div>" +
+      '<div class="deductions">' + deductionRows + "</div>" +
+      "</div>" +
+      '<div class="stats">' +
+      statCard("", "Flags", b.flags) +
+      statCard("medium", "Findings", b.findings) +
+      statCard("", "Owned", b.owned) +
+      statCard("", "With expiry", b.withExpiry) +
+      "</div>" +
+      '<div class="card">' +
+      '<div class="card-head">' +
+      '<h3 class="card-title">' + esc(plan.file) + " — " + plan.groups.length + " group(s)</h3>" +
+      '<button class="btn ghost" id="copy-cleanup" type="button">⧉ Copy</button>' +
+      "</div>" +
+      '<pre class="code" id="cleanup-pre">' + esc(plan.markdown) + "</pre>" +
+      "</div>";
+
+    bindCopyButton("#copy-cleanup", plan.markdown);
+  }
+
+  // Copy-to-clipboard wired exactly like the codegen button: Clipboard API first,
+  // textarea fallback for non-secure contexts, feedback text on the button.
+  async function bindCopyButton(sel, text) {
+    const btn = $(sel);
+    if (!btn) return;
+    btn.addEventListener("click", async () => {
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      } catch (err) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          ok = document.execCommand("copy");
+        } catch (err2) {
+          ok = false;
+        }
+        ta.remove();
+      }
+      btn.textContent = ok ? "✓ Copied" : "✗ Copy failed";
+      setTimeout(() => {
+        btn.textContent = "⧉ Copy";
+      }, 1600);
+    });
+  }
+
   // ── Docs ────────────────────────────────────────────────────
   function renderDocs(data) {
     panes.docs.innerHTML = '<div class="docs">' + data.html + "</div>";
@@ -432,7 +528,11 @@
     if (state.loaded[tab]) return;
     const pane = panes[tab];
     pane.innerHTML =
-      tab === "matrix" ? SKELETON_DASH : tab === "codegen" ? SKELETON_PRE : SKELETON_LIST;
+      tab === "matrix" || tab === "cleanup"
+        ? SKELETON_DASH
+        : tab === "codegen"
+          ? SKELETON_PRE
+          : SKELETON_LIST;
     try {
       if (tab === "matrix" || tab === "findings") {
         const report = state.report ?? (await api("/api/report"));
@@ -440,6 +540,13 @@
         setVersion(report.meta.version);
         if (tab === "matrix") renderMatrix(report);
         else renderFindings(report);
+      } else if (tab === "cleanup") {
+        if (!state.score || !state.cleanup) {
+          const [score, plan] = await Promise.all([api("/api/score"), api("/api/cleanup")]);
+          state.score = score;
+          state.cleanup = plan;
+        }
+        renderCleanup(state.score, state.cleanup);
       } else if (tab === "codegen") {
         if (!state.codegen) state.codegen = await api("/api/codegen");
         renderCodegen(state.codegen);

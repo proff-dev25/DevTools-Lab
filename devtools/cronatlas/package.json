@@ -1,6 +1,6 @@
 {
   "name": "cronatlas",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A repo-wide schedule census & auditor — every cron expression, interval and workflow schedule in one atlas; invalid expressions, duplicate schedules, hot-loop heavy jobs and DST risks flagged; CLI + web UI with full parity.",
   "type": "module",
   "license": "MIT",

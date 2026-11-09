@@ -11,11 +11,12 @@
     <div class="brand">
       <span class="brand-dot" aria-hidden="true"></span>
       <span class="brand-name">CronAtlas</span>
-      <span class="badge" id="version-badge">v0.1.0</span>
+      <span class="badge" id="version-badge">v0.2.0</span>
     </div>
     <nav class="tabs" id="tabs" role="tablist" aria-label="CronAtlas tabs">
       <button class="tab active" data-tab="schedules" role="tab" type="button">Schedules</button>
       <button class="tab" data-tab="findings" role="tab" type="button">Findings</button>
+      <button class="tab" data-tab="timeline" role="tab" type="button">Timeline</button>
       <button class="tab" data-tab="codegen" role="tab" type="button">Codegen</button>
       <button class="tab" data-tab="docs" role="tab" type="button">Docs</button>
     </nav>
@@ -25,11 +26,29 @@
     <div id="error-banner" class="error-banner hidden">⚠ API unreachable — is the CronAtlas server running?</div>
     <section id="pane-schedules" class="pane" role="tabpanel"></section>
     <section id="pane-findings" class="pane hidden" role="tabpanel"></section>
+    <section id="pane-timeline" class="pane hidden" role="tabpanel">
+      <div class="toolbar">
+        <div>
+          <h2 class="h-title">Burst timeline — next <span id="timeline-hours-label">24</span> hours (UTC)</h2>
+          <div class="subtle" id="timeline-window">loading…</div>
+        </div>
+        <div class="tl-controls">
+          <select id="timeline-hours" class="tl-select" aria-label="Timeline window in hours">
+            <option value="24" selected>24 hours</option>
+            <option value="48">48 hours</option>
+            <option value="72">72 hours</option>
+            <option value="168">168 hours</option>
+          </select>
+          <button class="btn ghost" id="timeline-refresh" type="button">↻ Refresh</button>
+        </div>
+      </div>
+      <div id="timeline-body"></div>
+    </section>
     <section id="pane-codegen" class="pane hidden" role="tabpanel"></section>
     <section id="pane-docs" class="pane hidden" role="tabpanel"></section>
   </main>
 
-  <footer class="site-footer">CronAtlas v0.1.0 · MIT · Built by Anik Paul · CLI ⇄ UI parity</footer>
+  <footer class="site-footer">CronAtlas v0.2.0 · MIT · Built by Anik Paul · CLI ⇄ UI parity</footer>
 
   <script>window.XT_PORT = __XT_PORT__;</script>
   <script src="app.js?XTransformPort=__XT_PORT__"></script>

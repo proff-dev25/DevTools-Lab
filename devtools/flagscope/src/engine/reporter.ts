@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { severityRank } from "./types";
-import type { Finding, FlagScopeReport, Severity } from "./types";
+import type { Finding, FlagScopeReport, FlagScopeScore, Severity } from "./types";
 
 // PATH RULE: the package root is anchored to this module's URL — never process.cwd().
 const ROOT_DIR = fileURLToPath(new URL("../..", import.meta.url));
@@ -180,4 +180,94 @@ export function reportToMarkdown(report: FlagScopeReport): string {
   }
   L.push("");
   return L.join("\n");
+}
+
+// ── CSV rendering (v0.2.0 — /api/export?format=csv download) ────────────────
+
+const CSV_HEADER =
+  "flag,used,used_in,declared,declared_in,sources,owner,description,has_expiry,expires_at,default,code_default,status,findings";
+
+/** RFC-4180 escaping: quote cells containing quotes/commas/CR/LF, double inner quotes. */
+function csvCell(value: string): string {
+  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
+/** One CSV row per MatrixRow; multi-value cells (used_in / declared_in / sources / findings) join with ";". */
+export function reportToCsv(report: FlagScopeReport): string {
+  const byId = new Map(report.findings.map((f) => [f.id, f]));
+  const lines: string[] = [CSV_HEADER];
+  for (const row of report.flags) {
+    let worst: Severity | null = null;
+    for (const id of row.findings) {
+      const f = byId.get(id);
+      if (f && (worst === null || severityRank(f.severity) < severityRank(worst))) worst = f.severity;
+    }
+    const cells = [
+      row.flag,
+      String(row.used),
+      row.usedIn.join(";"),
+      String(row.declared),
+      row.declaredIn.join(";"),
+      row.sources.join(";"),
+      row.owner ?? "",
+      row.description ?? "",
+      String(row.hasExpiry),
+      row.expiresAt ?? "",
+      row.default === undefined ? "" : String(row.default),
+      row.codeDefault === undefined ? "" : String(row.codeDefault),
+      worst ?? "pass",
+      row.findings.join(";"),
+    ];
+    lines.push(cells.map(csvCell).join(","));
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+// ── hygiene score rendering (v0.2.0 — `flagscope score`) ────────────────────
+
+const GRADE_COLORS: Record<FlagScopeScore["grade"], string> = {
+  A: GREEN,
+  B: GREEN,
+  C: "\x1b[33m", // amber
+  D: "\x1b[38;5;208m", // orange
+  F: "\x1b[31m", // red
+};
+
+/** Big score line + deductions table + breakdown lines (ANSI, NO_COLOR respected). */
+export function scoreLines(score: FlagScopeScore): string[] {
+  const b = score.breakdown;
+  const out: string[] = [];
+  out.push(paint(BOLD + GRADE_COLORS[score.grade], `hygiene score: ${score.score}/100 (${score.grade})`));
+  out.push("");
+  out.push("Deductions");
+  if (score.deductions.length === 0) {
+    out.push("(none — perfect flag hygiene)");
+  } else {
+    out.push(
+      table(
+        ["CODE", "REASON", "COUNT", "WEIGHT", "TOTAL"],
+        score.deductions.map((d) => [
+          d.code ?? "—",
+          truncate(d.reason, 52),
+          String(d.count),
+          `-${d.weight}`,
+          `-${d.total}`,
+        ]),
+      ).join("\n"),
+    );
+  }
+  out.push("");
+  out.push("Breakdown");
+  out.push(
+    [
+      `${b.flags} flags`,
+      `${b.findings} findings`,
+      `${b.owned} owned`,
+      `${b.withExpiry} with expiry`,
+      `${b.withDescription} with description`,
+      `${b.ghost} ghost`,
+      `${b.stale} stale`,
+    ].join(paint(DIM, " · ")),
+  );
+  return out;
 }

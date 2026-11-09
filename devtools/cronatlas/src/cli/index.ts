@@ -4,10 +4,11 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { scan } from "../engine/index";
 import { describeCron, formatRun, nextRuns, parseCron } from "../engine/cron";
-import { findingsTable, getVersion, reportToJson, schedulesTable, summaryLines } from "../engine/reporter";
+import { findingsTable, getVersion, reportToJson, schedulesTable, summaryLines, timelineBarTable, timelineCollisionsTable, timelineSummaryLines } from "../engine/reporter";
 import { generateCronAtlas } from "../engine/codegen";
+import { buildTimeline } from "../engine/timeline";
 import { isSeverity, severityRank } from "../engine/types";
-import type { CronAtlasReport } from "../engine/types";
+import type { CronAtlasReport, TimelineResult } from "../engine/types";
 
 class UsageError extends Error {}
 
@@ -64,6 +65,24 @@ function printScan(report: CronAtlasReport): void {
   console.log(findingsTable(report).join("\n"));
 }
 
+function printTimeline(t: TimelineResult): void {
+  for (const line of timelineSummaryLines(t)) console.log(line);
+  console.log("");
+  console.log("Per-hour runs (UTC)");
+  console.log(timelineBarTable(t).join("\n"));
+  console.log("");
+  console.log("Collisions (UTC minutes where ≥2 distinct schedules fire)");
+  console.log(timelineCollisionsTable(t).join("\n"));
+}
+
+function parseTimelineHours(raw: string | undefined): number {
+  const n = Number(raw ?? "24");
+  if (!Number.isInteger(n) || n < 1 || n > 168) {
+    failUsage(`invalid --hours "${raw ?? ""}" (use an integer between 1 and 168)`);
+  }
+  return n;
+}
+
 /**
  * Golden outcome of the bundled fixture. The demo command verifies these exact
  * numbers so engine regressions surface immediately; README + docs state them.
@@ -100,6 +119,7 @@ Examples:
   $ cronatlas audit . --baseline .cronatlas-baseline.json
   $ cronatlas baseline fixtures/demo-app --out /tmp/ca-baseline.json
   $ cronatlas codegen . --out src/cron-atlas.ts
+  $ cronatlas timeline fixtures/demo-app --hours 48
   $ cronatlas demo
 
 Exit codes:
@@ -225,6 +245,25 @@ program
     } else {
       process.stdout.write(manifest);
     }
+  });
+
+program
+  .command("timeline")
+  .description(
+    "burst timeline & collision radar — estimated runs, busiest/quiet hours and collision minutes for the next N hours (UTC)",
+  )
+  .argument("[dir]", "directory to scan", ".")
+  .option("--hours <n>", "window length in hours (integer 1-168)", "24")
+  .option("--json", "print the TimelineResult JSON")
+  .action((dir: string, opts: { hours?: string; json?: boolean }) => {
+    const hours = parseTimelineHours(opts.hours);
+    const report = scan(resolveScanDir(dir));
+    const timeline = buildTimeline(report, hours, new Date());
+    if (opts.json) {
+      process.stdout.write(`${JSON.stringify(timeline, null, 2)}\n`);
+      return;
+    }
+    printTimeline(timeline);
   });
 
 program

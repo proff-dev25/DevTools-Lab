@@ -42,7 +42,10 @@ PORT=3108 bun src/server/index.ts       # web UI → http://localhost:3108
 - **Findings T001–T008** — stable ids (`T001:file:line`), severity-scored (critical → info), each with a one-line fix
 - **CI audit gate** — `audit` exits 1 on any finding ≥ `--max-severity` that isn't excluded by a committed baseline
 - **`safe-time.ts` codegen** — `startOfUtcDay`, `endOfUtcDay`, `compareIso`, `formatInTz`, each JSDoc naming the pitfall it prevents
-- **Web UI** — Overview (stats + input card + history + census), Findings (severity filters), Codegen (copy button), Docs — no build step, no CDNs
+- **Zone matrix** — every tz literal resolved via Intl: IANA validity, UTC offset sampled at build time, local-time sample, files per zone + advice (`timecop zones`, `GET /api/zones`)
+- **Migration checklist** — T008 findings turned into a moment/`getYear` replacement plan with hotspots and verify steps (`timecop migration`, `GET /api/migration`)
+- **CSV export** — one row per finding, from the Overview `⬇ CSV` button or `GET /api/export?format=csv` → `timecop-findings.csv`
+- **Web UI** — Overview (stats + input card + history + census), Findings (severity filters), Toolkit (zone matrix + migration checklist), Codegen (copy button), Docs — no build step, no CDNs
 
 ## CLI
 
@@ -53,6 +56,8 @@ PORT=3108 bun src/server/index.ts       # web UI → http://localhost:3108
 | `audit [dir]` | `--max-severity <level>` (default high), `--baseline <file>` | 0 / 1 / 2 |
 | `baseline [dir]` | `--out <file>` (default `.timecop-baseline.json`) | 0 / 2 |
 | `codegen [dir]` | `--out <file>` | 0 / 2 |
+| `zones [dir]` | `--json` | 0 / 2 |
+| `migration [dir]` | `--out <file>`, `--json` | 0 / 2 |
 | `demo` | — | 0 |
 
 ## Analyze any project
@@ -65,7 +70,8 @@ The web UI's Overview has an **Analyze any project** card: type any project fold
 ## Pro features
 
 - **Scan history** — the last 8 scans (boot, demo, custom targets) with one-click reopen (`GET /api/history`)
-- **Report export** — `⬇ JSON` / `⬇ MD` GitHub-ready downloads from the Overview (`GET /api/export?format=json|md`)
+- **Report export** — `⬇ JSON` / `⬇ MD` / `⬇ CSV` downloads from the Overview (`GET /api/export?format=json|md|csv`)
+- **Zone matrix & migration checklist** — `timecop zones` / `timecop migration` mirror `GET /api/zones` / `GET /api/migration` in the Toolkit tab
 - **CLI additions** — `rules` catalog, `codegen` safe-time helpers, `demo` golden verification
 
 ## Findings reference

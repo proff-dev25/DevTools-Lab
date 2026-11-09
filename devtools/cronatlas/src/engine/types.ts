@@ -95,3 +95,52 @@ export interface CronAtlasReport {
     byCode: Record<string, number>;
   };
 }
+
+// ── Burst timeline & collision radar (v0.2.0) ───────────────────────────────
+
+/** One schedule contributing to a timeline minute (subset of ScheduleEntry). */
+export interface TimelineJob {
+  expr: string;
+  kind: ScheduleKind;
+  file?: string;
+  line?: number;
+}
+
+/** A UTC minute where ≥2 distinct valid schedules fire together. */
+export interface Collision {
+  minuteIso: string;
+  count: number;
+  jobs: TimelineJob[];
+}
+
+/**
+ * Merged minute-by-minute view of every valid schedule in a report over a
+ * `hours`-long UTC window. Built by buildTimeline() in engine/timeline.ts;
+ * served by GET /api/timeline and printed by the `cronatlas timeline` command.
+ */
+export interface TimelineResult {
+  meta: {
+    tool: "cronatlas";
+    version: string;
+    generatedAt: string;
+    hours: number;
+    fromIso: string;
+    toIso: string;
+    /** Documents the matching rule actually applied (sub-minute intervals are hour-estimates only). */
+    windowNote: string;
+  };
+  totals: {
+    schedules: number;
+    validSchedules: number;
+    estimatedRuns: number;
+    /** Full count of minutes with ≥2 distinct jobs (the returned collisions[] is capped at 50). */
+    collisionMinutes: number;
+    busiestHourIso: string | null;
+    busiestHourRuns: number;
+    quietHours: number;
+  };
+  /** Exactly `hours` entries, UTC hour starts, oldest first. */
+  perHour: { hourIso: string; runs: number }[];
+  /** Minutes with ≥2 distinct jobs, sorted count desc then minuteIso asc, capped at 50. */
+  collisions: Collision[];
+}

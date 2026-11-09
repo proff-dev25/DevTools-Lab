@@ -112,3 +112,46 @@ export interface FlagScopeReport {
     byCode: Record<string, number>;
   };
 }
+
+// ── v0.2.0: hygiene score (src/engine/score.ts, GET /api/score) ─────────────
+
+export interface ScoreDeduction {
+  code?: string;
+  reason: string;
+  count: number;
+  weight: number;
+  total: number;
+}
+
+export interface FlagScopeScore {
+  meta: { tool: "flagscope"; version: string; generatedAt: string; dir: string };
+  /** 0..100 */
+  score: number;
+  grade: "A" | "B" | "C" | "D" | "F";
+  /** Sorted by total desc, then code asc. */
+  deductions: ScoreDeduction[];
+  breakdown: {
+    flags: number;
+    findings: number;
+    owned: number;
+    withExpiry: number;
+    withDescription: number;
+    ghost: number;
+    stale: number;
+  };
+}
+
+// ── v0.2.0: cleanup plan (src/engine/cleanup.ts, GET /api/cleanup) ──────────
+
+export interface CleanupGroup {
+  code: string;
+  label: string;
+  count: number;
+}
+
+export interface CleanupPlan {
+  meta: { tool: "flagscope"; version: string; generatedAt: string; dir: string };
+  file: "flag-cleanup-plan.md";
+  groups: CleanupGroup[];
+  markdown: string;
+}

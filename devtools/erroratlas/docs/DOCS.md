@@ -114,6 +114,7 @@ The bundled fixture is deliberately broken: **7 findings — 0 critical, 2 high,
 | `erroratlas audit [dir]` | `--max-severity <level>` (default `high`), `--baseline <file>` | Exit 1 if any finding at severity ≥ max survives the baseline | 0, 1, 2 |
 | `erroratlas baseline [dir]` | `--out <file>` (default `.erroratlas-baseline.json`) | Write current finding ids as `{"ids":[…]}` | 0, 2 |
 | `erroratlas codegen [dir]` | `--out <file>` | Generate typed `error-codes.ts` (stdout or file) | 0, 2 |
+| `erroratlas contract [dir]` | `--format <fmt>` (md\|openapi\|json, default md), `--out <file>` | The client-facing API error contract — markdown per HTTP status, OpenAPI `responses` map, unmapped-code warnings | 0, 2 |
 | `erroratlas demo` | — | Scan the bundled fixture and verify the golden counts (always exits 0) | 0 |
 
 Exit codes: **0** clean / within gate · **1** audit gate failed or unknown code (explain) · **2** usage error (bad dir, bad baseline, unknown flag).
@@ -132,7 +133,8 @@ Paths: all tool-owned paths resolve via `import.meta.url` (never `process.cwd()`
 | POST | `/api/scan/reset` | Restore the bundled demo fixture as the scan target |
 | GET | `/api/codegen` | `{file: "error-codes.ts", content}` |
 | GET | `/api/history` | Last 8 scans, newest first (`{entries: [{id, at, target, summary, report}]}`) |
-| GET | `/api/export?format=json\|md` | Download the current report as `erroratlas-report.json` / `erroratlas-report.md` (attachment) |
+| GET | `/api/contract` | `{meta, totals, byStatus, unmapped, openapi: {responses}, markdown}` — the client-facing API error contract built from the reconciled registry |
+| GET | `/api/export?format=json\|md\|csv` | Download the current report as `erroratlas-report.json` / `erroratlas-report.md` / `erroratlas-registry.csv` (attachment) |
 | GET | `/api/docs` | `{markdown, html}` — this document rendered |
 | GET | `/` | The web UI (`__XT_PORT__` template placeholders replaced with the real port) |
 | * | unknown `/api/*` | JSON 404 |
@@ -141,10 +143,11 @@ HTML and API responses carry `Cache-Control: no-store`. The port comes from `pro
 
 ## 8. Web UI guide
 
-Four tabs, vanilla JS, no build step, no CDN:
+Five tabs, vanilla JS, no build step, no CDN:
 
-- **Registry** — four stat cards (Total codes / Unregistered / Dead / Drifted), a Re-scan button, `⬇ JSON` / `⬇ MD` export buttons, the **Analyze any project** card, the **Recent scans** card, and the full registry table: one row per code with message, HTTP status, severity, used-in-N locations and a drift chip (`✓ pass`, `unregistered`, `dead`, `drift`, or the worst attached finding's severity).
+- **Registry** — four stat cards (Total codes / Unregistered / Dead / Drifted), a Re-scan button, `⬇ JSON` / `⬇ MD` / `⬇ CSV` export buttons, the **Analyze any project** card, the **Recent scans** card, and the full registry table: one row per code with message, HTTP status, severity, used-in-N locations and a drift chip (`✓ pass`, `unregistered`, `dead`, `drift`, or the worst attached finding's severity).
 - **Findings** — severity filter chips (All / Critical / High / Medium / Low / Info) and one card per finding: severity-colored rule chip (A001–A006), title, message, mono `file:line`, and a `→ Fix:` action line. An empty state appears when a filter matches nothing.
+- **Contract** — the client-facing API error contract: status distribution chips, one table per HTTP status (code / message / severity / status), unmapped-code warnings, and the full contract markdown in a copyable `<pre>`.
 - **Codegen** — the generated `error-codes.ts` in a scrollable `<pre>` with a copy button (Clipboard API with a `textarea` fallback).
 - **Docs** — `docs/DOCS.md`, rendered server-side by the dependency-free Markdown renderer.
 
@@ -159,6 +162,7 @@ Tab data is lazy-loaded on first open and cached in memory; skeletons show while
 | Findings | findings table | Finding cards | `findings[]` |
 | Explain one code | `explain CODE` | Registry row chip + attached findings | `registry[]` + `findings[]` |
 | Codegen | `codegen` | Codegen tab | `generateErrorCodesModule()` |
+| Error contract | `contract` | Contract tab | `buildContract()` |
 | Docs | `docs/DOCS.md` | Docs tab | same file via `/api/docs` |
 
 ## 10. How it helps engineers — three concrete scenarios
@@ -282,7 +286,9 @@ Download the current report as a standalone file from the Registry tab toolbar.
 - `⬇ JSON` → `erroratlas-report.json` — the full machine-readable report.
 - `⬇ MD` → `erroratlas-report.md` — a GitHub-ready Markdown document (summary tables,
   findings table, registry table).
-- API: `GET /api/export?format=json` or `GET /api/export?format=md`
+- `⬇ CSV` → `erroratlas-registry.csv` — the reconciled registry as a spreadsheet-friendly table
+  (code, registered, message, HTTP status, severity, registered-in, used-in, status, findings).
+- API: `GET /api/export?format=json`, `?format=md` or `?format=csv`
   (served with `Content-Disposition: attachment`).
 
 ### CLI additions
@@ -291,4 +297,19 @@ Download the current report as a standalone file from the Registry tab toolbar.
 erroratlas explain ORDER_409 fixtures/demo-app   # one code: entry + every throw site
 erroratlas registry fixtures/demo-app            # registry table only (or --json rows)
 erroratlas codegen . --out src/error-codes.ts    # write the typed module next to your code
+erroratlas contract fixtures/demo-app            # the client-facing API error contract (markdown)
 ```
+
+## What's new in v0.2.0
+
+**API error contract.** The registry was always machine-readable — but API consumers had nothing
+to read. `erroratlas contract` publishes one deterministic, client-facing artifact from the
+reconciled registry: a human **markdown document** (one table per HTTP status) and a machine
+**OpenAPI `responses` map** with `x-error-codes` extensions — plus explicit warnings for
+**unmapped codes** (unregistered, or registered without a valid HTTP status), i.e. the failure
+modes a client could never learn about from the contract alone.
+
+- CLI: `erroratlas contract [dir] --format md|openapi|json --out <file>`
+- API: `GET /api/contract` → `{meta, totals, byStatus, unmapped, openapi, markdown}`
+- UI: **Contract** tab — status distribution, per-status tables, unmapped warnings, copyable markdown
+- **CSV export** — `⬇ CSV` / `GET /api/export?format=csv` → `erroratlas-registry.csv`

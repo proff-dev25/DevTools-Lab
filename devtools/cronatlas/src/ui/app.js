@@ -1,5 +1,5 @@
 /* CronAtlas UI — vanilla SPA. No build step, no CDNs, no dependencies.
- * Tabs: Schedules | Findings | Codegen | Docs.
+ * Tabs: Schedules | Findings | Timeline | Codegen | Docs.
  * Tab data is lazy-loaded on first open and cached in memory.
  */
 (() => {
@@ -19,16 +19,18 @@
   const state = {
     report: null,
     codegen: null,
+    timeline: null,
     history: null,
     docs: null,
     filter: "all",
-    loaded: { schedules: false, findings: false, codegen: false, docs: false },
+    loaded: { schedules: false, findings: false, timeline: false, codegen: false, docs: false },
   };
 
   const $ = (sel) => document.querySelector(sel);
   const panes = {
     schedules: $("#pane-schedules"),
     findings: $("#pane-findings"),
+    timeline: $("#pane-timeline"),
     codegen: $("#pane-codegen"),
     docs: $("#pane-docs"),
   };
@@ -149,6 +151,7 @@
       '<button class="btn" id="rescan" type="button">↻ Re-scan</button>' +
       '<button class="btn ghost" id="export-json" type="button" title="Download the current report as JSON">⬇ JSON</button>' +
       '<button class="btn ghost" id="export-md" type="button" title="Download the current report as Markdown">⬇ MD</button>' +
+      '<button class="btn ghost" id="export-csv" type="button" title="Download the schedule census as CSV">⬇ CSV</button>' +
       "</div>" +
       '<div class="card target-card">' +
       '<h3 class="card-title">Analyze any project</h3>' +
@@ -255,7 +258,10 @@
     const blob = await res.blob();
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = format === "md" ? "cronatlas-report.md" : "cronatlas-report.json";
+    a.download =
+      format === "md" ? "cronatlas-report.md"
+      : format === "csv" ? "cronatlas-schedules.csv"
+      : "cronatlas-report.json";
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -286,6 +292,7 @@
     };
     bind("#export-json", "json");
     bind("#export-md", "md");
+    bind("#export-csv", "csv");
   }
 
   // ── Recent scans (history) ──────────────────────────────────
@@ -335,6 +342,9 @@
     // Codegen output depends on the report — invalidate the cache.
     state.codegen = null;
     state.loaded.codegen = false;
+    // The burst timeline depends on the report too — same staleness rule.
+    state.timeline = null;
+    state.loaded.timeline = false;
     setVersion(report.meta.version);
     renderSchedules(report);
     renderFindings(report);
@@ -502,6 +512,105 @@
     }
   }
 
+  // ── Timeline (burst timeline & collision radar, v0.2.0) ────
+  function shortHour(iso) {
+    return String(iso || "").slice(0, 16).replace("T", " ");
+  }
+
+  function renderTimeline(t) {
+    const body = $("#timeline-body");
+    if (!body) return;
+    const label = $("#timeline-hours-label");
+    if (label) label.textContent = String(t.meta.hours);
+    const win = $("#timeline-window");
+    if (win) {
+      win.textContent = t.meta.fromIso + " → " + t.meta.toIso + " · " + t.meta.windowNote;
+    }
+
+    const totals = t.totals;
+    const maxRuns = Math.max(1, ...t.perHour.map((h) => h.runs));
+
+    const chart = t.perHour
+      .map((h) => {
+        const pct = Math.round((h.runs / maxRuns) * 100);
+        const busiest = totals.busiestHourIso && h.hourIso === totals.busiestHourIso;
+        return (
+          '<div class="tl-row' + (busiest ? " busiest" : "") + '">' +
+          '<span class="tl-hour">' + esc(shortHour(h.hourIso)) + "</span>" +
+          '<div class="tl-bartrack"><div class="tl-bar' + (h.runs === 0 ? " zero" : "") +
+          '" style="width:' + pct + '%"></div></div>' +
+          '<span class="tl-count">' + h.runs + "</span>" +
+          "</div>"
+        );
+      })
+      .join("");
+
+    const collisions = t.collisions.length
+      ? t.collisions
+          .map(
+            (c) =>
+              '<div class="collision">' +
+              '<div class="collision-head"><span class="tl-minute">' + esc(c.minuteIso) + "</span>" +
+              '<span class="chip high">×' + c.count + "</span></div>" +
+              '<div class="collision-jobs">' +
+              c.jobs
+                .map(
+                  (j) =>
+                    '<span class="job-chip"><span class="job-expr">' + esc(j.expr) + "</span> — " +
+                    esc((j.file || "?") + (j.line === undefined || j.line === null ? "" : ":" + j.line)) + "</span>",
+                )
+                .join("") +
+              "</div></div>",
+          )
+          .join("")
+      : '<div class="empty">No collision minutes in this window. ✨</div>';
+
+    body.innerHTML =
+      '<div class="stats">' +
+      statCard("total", "Estimated runs", totals.estimatedRuns) +
+      statCard("hot", "Collision minutes", totals.collisionMinutes) +
+      statCard("dst", "Busiest hour", totals.busiestHourIso ? shortHour(totals.busiestHourIso) : "—") +
+      statCard("", "Quiet hours", totals.quietHours) +
+      "</div>" +
+      '<div class="card">' +
+      '<h3 class="card-title">Per-hour runs (UTC) — peak ' + maxRuns + "</h3>" +
+      '<div class="tl-chart">' + chart + "</div>" +
+      "</div>" +
+      '<div class="card" style="margin-top:16px">' +
+      '<h3 class="card-title">Collisions — ≥2 distinct schedules firing in the same UTC minute</h3>' +
+      collisions +
+      "</div>";
+  }
+
+  function setTimelineBusy(on) {
+    const btn = $("#timeline-refresh");
+    const sel = $("#timeline-hours");
+    if (btn) btn.disabled = on;
+    if (sel) sel.disabled = on;
+  }
+
+  async function loadTimeline() {
+    const body = $("#timeline-body");
+    if (!body) return;
+    const sel = $("#timeline-hours");
+    const hours = sel && Number.isInteger(Number(sel.value)) ? Number(sel.value) : 24;
+    body.innerHTML = SKELETON_DASH;
+    setTimelineBusy(true);
+    try {
+      // api() appends the XTransformPort marker after the existing query.
+      const data = await api("/api/timeline?hours=" + hours);
+      state.timeline = data;
+      state.loaded.timeline = true;
+      renderTimeline(data);
+      showError(false);
+    } catch (err) {
+      body.innerHTML = '<div class="empty">Could not load the timeline.</div>';
+      showError(true);
+    } finally {
+      setTimelineBusy(false);
+    }
+  }
+
   // ── Docs ────────────────────────────────────────────────────
   function renderDocs(data) {
     panes.docs.innerHTML = '<div class="docs">' + data.html + "</div>";
@@ -511,6 +620,12 @@
   async function loadTab(tab) {
     if (state.loaded[tab]) return;
     const pane = panes[tab];
+    if (tab === "timeline") {
+      // the toolbar is static in index.html — only the body is (re-)rendered
+      if (state.timeline) renderTimeline(state.timeline);
+      else await loadTimeline();
+      return;
+    }
     pane.innerHTML =
       tab === "schedules" ? SKELETON_DASH : tab === "codegen" ? SKELETON_PRE : SKELETON_LIST;
     try {
@@ -548,6 +663,12 @@
   document.querySelectorAll(".tab").forEach((b) => {
     b.addEventListener("click", () => switchTab(b.dataset.tab));
   });
+
+  // The Timeline toolbar is static in index.html — bind its controls once.
+  const tlHours = $("#timeline-hours");
+  if (tlHours) tlHours.addEventListener("change", () => { void loadTimeline(); });
+  const tlRefresh = $("#timeline-refresh");
+  if (tlRefresh) tlRefresh.addEventListener("click", () => { void loadTimeline(); });
 
   switchTab("schedules");
 })();

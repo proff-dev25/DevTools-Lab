@@ -3,8 +3,10 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "no
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { scan, DEMO_GOLDEN } from "../engine/index";
-import { findingsTable, getVersion, matrixTable, reportToJson, summaryLines } from "../engine/reporter";
+import { findingsTable, getVersion, matrixTable, reportToJson, scoreLines, summaryLines } from "../engine/reporter";
 import { generateFlagsModule } from "../engine/codegen";
+import { computeScore } from "../engine/score";
+import { buildCleanupPlan } from "../engine/cleanup";
 import { isSeverity, severityRank } from "../engine/types";
 
 class UsageError extends Error {}
@@ -75,6 +77,9 @@ Examples:
   $ flagscope baseline fixtures/demo-app --out /tmp/fs-baseline.json
   $ flagscope matrix fixtures/demo-app
   $ flagscope codegen . --out src/flags.ts
+  $ flagscope score fixtures/demo-app
+  $ flagscope score fixtures/demo-app --json
+  $ flagscope cleanup fixtures/demo-app --out flag-cleanup-plan.md
   $ flagscope demo
 
 Exit codes:
@@ -175,6 +180,47 @@ program
       console.log(`flags.ts written: ${outPath}`);
     } else {
       process.stdout.write(flagsModule);
+    }
+  });
+
+program
+  .command("score")
+  .description("compute the 0–100 flag-hygiene score (letter grade + deduction breakdown)")
+  .argument("[dir]", "directory to scan", ".")
+  .option("--json", "print the FlagScopeScore as JSON")
+  .action((dir: string, opts: { json?: boolean }) => {
+    const report = scan(resolveScanDir(dir));
+    const score = computeScore(report);
+    if (opts.json) {
+      process.stdout.write(`${JSON.stringify(score, null, 2)}\n`);
+      return;
+    }
+    console.log(scoreLines(score).join("\n"));
+  });
+
+program
+  .command("cleanup")
+  .description("print the prioritized flag-cleanup plan (markdown) from the scan")
+  .argument("[dir]", "directory to scan", ".")
+  .option("--out <file>", "write flag-cleanup-plan.md to this file instead of stdout")
+  .option("--json", "print the CleanupPlan JSON")
+  .action((dir: string, opts: { out?: string; json?: boolean }) => {
+    const report = scan(resolveScanDir(dir));
+    const plan = buildCleanupPlan(report);
+    let outPath: string | null = null;
+    if (opts.out) {
+      outPath = resolveOutFile(opts.out);
+      mkdirSync(dirname(outPath), { recursive: true });
+      writeFileSync(outPath, plan.markdown);
+    }
+    if (opts.json) {
+      process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
+      return;
+    }
+    if (outPath) {
+      console.log(`cleanup plan written: ${outPath}`);
+    } else {
+      process.stdout.write(plan.markdown);
     }
   });
 

@@ -1,6 +1,6 @@
 {
   "name": "timecop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Time & timezone correctness auditor for TypeScript — ambiguous parsing, local-midnight boundaries, offset arithmetic, locale drift and ISO-string equality, flagged with fixes.",
   "type": "module",
   "license": "MIT",

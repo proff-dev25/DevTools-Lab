@@ -1,6 +1,6 @@
 {
   "name": "flagscope",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The feature-flag debt auditor — ghost/stale/unowned/nested/zombie/drift findings, a lifecycle matrix, CI gate, and typed flags codegen.",
   "type": "module",
   "license": "MIT",

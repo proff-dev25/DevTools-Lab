@@ -354,3 +354,31 @@ pre.code {
 .history-item:hover { border-color: var(--accent); background: rgba(217, 70, 239, 0.07); }
 .history-target { font: 12.5px/1.4 var(--mono); overflow-wrap: anywhere; }
 .history-meta { color: var(--muted); font-size: 11.5px; font-family: var(--mono); white-space: nowrap; }
+
+/* ── v0.2.0: Cleanup tab (hygiene score + plan viewer) ─────── */
+.score-card { margin-bottom: 16px; }
+.score-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.score-value {
+  font-family: var(--mono);
+  font-size: 54px;
+  font-weight: 800;
+  line-height: 1;
+}
+.score-caption { color: var(--muted); font-family: var(--mono); font-size: 16px; }
+.score-value.grade-a, .score-value.grade-b { color: var(--pass); }
+.score-value.grade-c { color: var(--medium); }
+.score-value.grade-d { color: var(--high); }
+.score-value.grade-f { color: var(--critical); }
+.deductions { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+.deduction { display: flex; align-items: center; gap: 10px; }
+.deduction-reason { flex: 1 1 auto; font-size: 13px; }
+.deduction-total { font-family: var(--mono); font-weight: 700; color: var(--critical); white-space: nowrap; }
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.card-head .card-title { margin: 0; }

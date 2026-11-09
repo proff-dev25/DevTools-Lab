@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describeCron } from "./cron";
-import type { CronAtlasReport, Finding, ScheduleEntry, Severity } from "./types";
+import type { CronAtlasReport, Finding, ScheduleEntry, Severity, TimelineResult } from "./types";
 
 // PATH RULE: the package root is anchored to this module's URL — never process.cwd().
 const ROOT_DIR = fileURLToPath(new URL("../..", import.meta.url));
@@ -170,4 +170,117 @@ export function reportToMarkdown(report: CronAtlasReport): string {
   }
   L.push("");
   return L.join("\n");
+}
+
+// ── CSV export (v0.2.0 — GET /api/export?format=csv) ────────────────────────
+
+/** Quote a cell when it contains a quote, comma or newline; double inner quotes. */
+function csvCell(v: string): string {
+  return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+}
+
+/**
+ * One flat CSV table of the census — one row per schedule, RFC-style escaping
+ * (cells containing `"` `,` CR or LF are quoted, inner quotes doubled), empty
+ * cells as empty strings, booleans as true/false.
+ */
+export function reportToCsv(report: CronAtlasReport): string {
+  const header = [
+    "expression",
+    "kind",
+    "file",
+    "line",
+    "timezone",
+    "valid",
+    "interval_ms",
+    "next_run_1_utc",
+    "next_run_2_utc",
+    "next_run_3_utc",
+    "error",
+  ];
+  const lines = [header.join(",")];
+  for (const s of report.schedules) {
+    const runs = s.nextRunsIso.slice(0, 3);
+    lines.push(
+      [
+        csvCell(s.expr),
+        csvCell(s.kind),
+        csvCell(s.file),
+        String(s.line),
+        csvCell(s.tz ?? ""),
+        s.valid ? "true" : "false",
+        s.intervalMs !== undefined ? String(s.intervalMs) : "",
+        csvCell(runs[0] ?? ""),
+        csvCell(runs[1] ?? ""),
+        csvCell(runs[2] ?? ""),
+        csvCell(s.error ?? ""),
+      ].join(","),
+    );
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+// ── burst timeline rendering (v0.2.0 — the `timeline` command output) ───────
+
+function shortHourLabel(iso: string): string {
+  return iso.slice(0, 16).replace("T", " ");
+}
+
+/** Summary block: window, estimated runs, collisions, busiest hour, quiet hours. */
+export function timelineSummaryLines(t: TimelineResult): string[] {
+  const busiest = t.totals.busiestHourIso
+    ? `${shortHourLabel(t.totals.busiestHourIso)} (${t.totals.busiestHourRuns} runs)`
+    : "—";
+  return [
+    `${paint(BOLD, "CronAtlas timeline")} v${t.meta.version} — next ${t.meta.hours}h (UTC)`,
+    `window: ${t.meta.fromIso} → ${t.meta.toIso} · ${t.meta.windowNote}`,
+    `schedules: ${t.totals.schedules} · valid: ${t.totals.validSchedules} · estimated runs: ${t.totals.estimatedRuns}`,
+    `collision minutes: ${t.totals.collisionMinutes} · busiest hour: ${busiest} · quiet hours: ${t.totals.quietHours}`,
+  ];
+}
+
+/**
+ * Per-hour bar table: `HH:00` label + a ▇-repeat bar scaled to the peak
+ * (30 cells max) + the run count. The busiest hour is highlighted; hours
+ * with zero runs render a dim `·`.
+ */
+export function timelineBarTable(t: TimelineResult): string[] {
+  const max = Math.max(1, ...t.perHour.map((h) => h.runs));
+  const out = [`peak ${max} runs/hour`, ""];
+  for (const h of t.perHour) {
+    const isBusiest = h.hourIso === t.totals.busiestHourIso;
+    const label = shortHourLabel(h.hourIso);
+    const bar =
+      h.runs <= 0
+        ? paint(DIM, "·")
+        : isBusiest
+          ? paint(CYAN, "▇".repeat(Math.max(1, Math.round((h.runs / max) * 30))))
+          : "▇".repeat(Math.max(1, Math.round((h.runs / max) * 30)));
+    const count = h.runs <= 0 ? paint(DIM, "0") : String(h.runs);
+    const tag = isBusiest ? paint(CYAN, "  ← busiest") : "";
+    out.push(`  ${isBusiest ? paint(CYAN, label) : label}  ${bar}  ${count}${tag}`);
+  }
+  return out;
+}
+
+/**
+ * Collision listing: one row per collision minute (`minuteIso  ×count`) with
+ * the participating schedules as `expr — file:line` lines underneath.
+ */
+export function timelineCollisionsTable(t: TimelineResult): string[] {
+  const out: string[] = [];
+  if (t.collisions.length === 0) {
+    out.push("  (none — no minute in this window has ≥2 distinct schedules firing)");
+    return out;
+  }
+  const note = t.totals.collisionMinutes > t.collisions.length ? ` (showing ${t.collisions.length})` : "";
+  out.push(`  ${t.totals.collisionMinutes} minute(s) with ≥2 distinct schedules firing${note}:`);
+  for (const c of t.collisions) {
+    out.push(`  ${paint(BOLD, c.minuteIso)}  ×${c.count}`);
+    for (const j of c.jobs) {
+      const loc = j.file ? `${j.file}${j.line !== undefined ? `:${j.line}` : ""}` : "?";
+      out.push(`      ${j.expr} — ${loc}`);
+    }
+  }
+  return out;
 }

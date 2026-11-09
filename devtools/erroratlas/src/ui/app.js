@@ -1,5 +1,5 @@
 /* ErrorAtlas UI — vanilla SPA. No build step, no CDNs, no dependencies.
- * Tabs: Registry | Findings | Codegen | Docs.
+ * Tabs: Registry | Findings | Contract | Codegen | Docs.
  * Tab data is lazy-loaded on first open and cached in memory.
  */
 (() => {
@@ -18,16 +18,18 @@
   const state = {
     report: null,
     codegen: null,
+    contract: null,
     history: null,
     docs: null,
     filter: "all",
-    loaded: { registry: false, findings: false, codegen: false, docs: false },
+    loaded: { registry: false, findings: false, contract: false, codegen: false, docs: false },
   };
 
   const $ = (sel) => document.querySelector(sel);
   const panes = {
     registry: $("#pane-registry"),
     findings: $("#pane-findings"),
+    contract: $("#pane-contract"),
     codegen: $("#pane-codegen"),
     docs: $("#pane-docs"),
   };
@@ -104,6 +106,7 @@
       '<button class="btn" id="rescan" type="button">↻ Re-scan</button>' +
       '<button class="btn ghost" id="export-json" type="button" title="Download the current report as JSON">⬇ JSON</button>' +
       '<button class="btn ghost" id="export-md" type="button" title="Download the current report as Markdown">⬇ MD</button>' +
+      '<button class="btn ghost" id="export-csv" type="button" title="Download the reconciled registry as CSV">⬇ CSV</button>' +
       "</div>" +
       '<div class="card target-card">' +
       '<h3 class="card-title">Analyze any project</h3>' +
@@ -155,14 +158,15 @@
     loadHistory();
   }
 
-  // ── Export (report download: JSON / Markdown) ───────────────
+  // ── Export (report download: JSON / Markdown / CSV) ──────────
   async function downloadExport(format) {
     const res = await fetch("/api/export?format=" + format + "&XTransformPort=" + window.XT_PORT);
     if (!res.ok) throw new Error("HTTP " + res.status);
     const blob = await res.blob();
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = format === "md" ? "erroratlas-report.md" : "erroratlas-report.json";
+    a.download =
+      format === "md" ? "erroratlas-report.md" : format === "csv" ? "erroratlas-registry.csv" : "erroratlas-report.json";
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -193,6 +197,7 @@
     };
     bind("#export-json", "json");
     bind("#export-md", "md");
+    bind("#export-csv", "csv");
   }
 
   // ── Recent scans (history) ──────────────────────────────────
@@ -239,9 +244,11 @@
     state.report = report;
     state.loaded.registry = true;
     state.loaded.findings = true;
-    // Codegen output depends on the report — invalidate the cache.
+    // Codegen + contract output depend on the report — invalidate the caches.
     state.codegen = null;
     state.loaded.codegen = false;
+    state.contract = null;
+    state.loaded.contract = false;
     setVersion(report.meta.version);
     renderRegistry(report);
     renderFindings(report);
@@ -372,6 +379,116 @@
     });
   }
 
+  // ── Contract (v0.2.0) ───────────────────────────────
+  function bindCopyButton(btn, getText) {
+    if (!btn) return;
+    btn.addEventListener("click", async () => {
+      const text = getText();
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      } catch (err) {
+        // textarea fallback for non-secure contexts
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          ok = document.execCommand("copy");
+        } catch (err2) {
+          ok = false;
+        }
+        ta.remove();
+      }
+      btn.textContent = ok ? "✓ Copied" : "✗ Copy failed";
+      setTimeout(() => {
+        btn.textContent = "⧉ Copy";
+      }, 1600);
+    });
+  }
+
+  function renderContract(contract) {
+    const groups = contract.byStatus || [];
+    const totals = contract.totals || { statuses: 0, registered: 0 };
+
+    const chips = groups
+      .map(
+        (g) =>
+          '<span class="chip http">' +
+          esc("HTTP " + g.status + " · " + g.codes.length + (g.codes.length === 1 ? " code" : " codes")) +
+          "</span>",
+      )
+      .join("");
+
+    const tables = groups
+      .map((g) => {
+        const rows = g.codes
+          .map(
+            (c) =>
+              "<tr>" +
+              '<td class="mono">HTTP ' + esc(String(g.status)) + "</td>" +
+              '<td class="key">' + esc(c.code) + "</td>" +
+              '<td class="msg" title="' + esc(c.message) + '">' + esc(c.message) + "</td>" +
+              "<td>" + esc(c.severity ?? "—") + "</td>" +
+              '<td class="mono center" title="' + esc(c.usedCount + " throw site(s)") + '">' + c.usedCount + "</td>" +
+              "</tr>",
+          )
+          .join("");
+        return (
+          '<div class="card">' +
+          '<h3 class="card-title">HTTP ' + esc(String(g.status)) + " — " + g.codes.length +
+          (g.codes.length === 1 ? " code" : " codes") + "</h3>" +
+          '<div class="scroll-x">' +
+          '<table class="matrix">' +
+          "<thead><tr>" +
+          "<th>STATUS</th>" +
+          "<th>CODE</th>" +
+          "<th>MESSAGE</th>" +
+          "<th>SEVERITY</th>" +
+          '<th class="center">USED IN</th>' +
+          "</tr></thead>" +
+          "<tbody>" + rows + "</tbody>" +
+          "</table></div></div>"
+        );
+      })
+      .join("");
+
+    const unmapped = contract.unmapped || [];
+    const unmappedCard = unmapped.length
+      ? '<div class="card unmapped-card">' +
+        '<h3 class="card-title">Unmapped codes</h3>' +
+        '<div class="subtle" style="margin-bottom:8px">These codes have no row in the status tables — clients cannot map them to an HTTP response yet.</div>' +
+        unmapped
+          .map((u) => '<div class="unmapped-row">⚠ ' + esc(u.code) + " — " + esc(u.reason) + "</div>")
+          .join("") +
+        "</div>"
+      : "";
+
+    panes.contract.innerHTML =
+      '<div class="toolbar">' +
+      "<div>" +
+      '<h2 class="h-title">Contract</h2>' +
+      '<div class="subtle">API error contract — client-facing map of every registered failure mode · ' +
+      esc(String(totals.statuses)) + " statuses · " + esc(String(totals.registered)) + " registered codes</div>" +
+      "</div>" +
+      '<button class="btn ghost" id="copy-contract" type="button">⧉ Copy</button>' +
+      "</div>" +
+      (chips ? '<div class="contract-chips">' + chips + "</div>" : "") +
+      (groups.length
+        ? '<div class="contract-tables">' + tables + "</div>"
+        : '<div class="empty">No registered codes map to a valid HTTP status (400–599) yet.</div>') +
+      unmappedCard +
+      '<div class="card">' +
+      '<h3 class="card-title">Contract markdown (error-contract.md)</h3>' +
+      '<pre class="code" id="contract-pre">' + esc(contract.markdown) + "</pre>" +
+      "</div>";
+
+    bindCopyButton($("#copy-contract"), () => contract.markdown);
+  }
+
   // ── Codegen ─────────────────────────────────────────────────
   function renderCodegen(data) {
     panes.codegen.innerHTML =
@@ -426,7 +543,11 @@
     if (state.loaded[tab]) return;
     const pane = panes[tab];
     pane.innerHTML =
-      tab === "registry" ? SKELETON_REG : tab === "codegen" ? SKELETON_PRE : SKELETON_LIST;
+      tab === "registry"
+        ? SKELETON_REG
+        : tab === "codegen" || tab === "contract"
+          ? SKELETON_LIST + SKELETON_PRE
+          : SKELETON_LIST;
     try {
       if (tab === "registry" || tab === "findings") {
         const report = state.report ?? (await api("/api/report"));
@@ -434,6 +555,9 @@
         setVersion(report.meta.version);
         if (tab === "registry") renderRegistry(report);
         else renderFindings(report);
+      } else if (tab === "contract") {
+        if (!state.contract) state.contract = await api("/api/contract");
+        renderContract(state.contract);
       } else if (tab === "codegen") {
         if (!state.codegen) state.codegen = await api("/api/codegen");
         renderCodegen(state.codegen);

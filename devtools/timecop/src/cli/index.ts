@@ -10,8 +10,11 @@ import {
   reportToJson,
   rulesTable,
   summaryLines,
+  zonesTable,
 } from "../engine/reporter";
 import { generateSafeTime } from "../engine/codegen";
+import { buildZones } from "../engine/zones";
+import { buildMigration } from "../engine/migration";
 import { DEMO_GOLDEN } from "../engine/rules";
 import { isSeverity, severityRank, SEVERITY_ORDER } from "../engine/types";
 import type { Severity } from "../engine/types";
@@ -84,6 +87,8 @@ Examples:
   $ timecop audit . --baseline .timecop-baseline.json
   $ timecop baseline fixtures/demo-app --out /tmp/tc-baseline.json
   $ timecop codegen . --out src/safe-time.ts
+  $ timecop zones fixtures/demo-app --json
+  $ timecop migration fixtures/demo-app --out MIGRATION.md
   $ timecop demo
 
 Exit codes:
@@ -183,6 +188,51 @@ program
     } else {
       process.stdout.write(helpers);
     }
+  });
+
+program
+  .command("zones")
+  .description("resolve every tz literal in the scan target via Intl — IANA validity, UTC offset, local sample")
+  .argument("[dir]", "directory to scan", ".")
+  .option("--json", "print the ZoneMatrix as JSON instead of a table")
+  .action((dir: string, opts: { json?: boolean }) => {
+    const matrix = buildZones(resolveScanDir(dir));
+    if (opts.json) {
+      process.stdout.write(`${JSON.stringify(matrix, null, 2)}\n`);
+      return;
+    }
+    console.log(`TimeCop v${matrix.meta.version} — zone matrix for ${matrix.meta.dir}`);
+    console.log(
+      `distinct zones: ${matrix.totals.distinctZones} · invalid: ${matrix.totals.invalidLiterals} · occurrences: ${matrix.totals.occurrences}`,
+    );
+    console.log("");
+    console.log(zonesTable(matrix).join("\n"));
+    console.log("");
+    console.log("Advice");
+    for (const line of matrix.advice) console.log(`- ${line}`);
+  });
+
+program
+  .command("migration")
+  .description("build the legacy moment/getYear migration checklist from a fresh scan of the target")
+  .argument("[dir]", "directory to scan", ".")
+  .option("--out <file>", "write the checklist markdown to this file instead of stdout")
+  .option("--json", "print the MigrationPlan as JSON")
+  .action((dir: string, opts: { out?: string; json?: boolean }) => {
+    const report = scan(resolveScanDir(dir));
+    const plan = buildMigration(report);
+    if (opts.out) {
+      const outPath = resolveOutFile(opts.out);
+      mkdirSync(dirname(outPath), { recursive: true });
+      writeFileSync(outPath, plan.markdown);
+      console.log(`migration checklist written: ${outPath}`);
+      return;
+    }
+    if (opts.json) {
+      process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
+      return;
+    }
+    process.stdout.write(plan.markdown);
   });
 
 program

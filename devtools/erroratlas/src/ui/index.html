@@ -11,11 +11,12 @@
     <div class="brand">
       <span class="brand-dot" aria-hidden="true"></span>
       <span class="brand-name">ErrorAtlas</span>
-      <span class="badge" id="version-badge">v0.1.0</span>
+      <span class="badge" id="version-badge">v0.2.0</span>
     </div>
     <nav class="tabs" id="tabs" role="tablist" aria-label="ErrorAtlas tabs">
       <button class="tab active" data-tab="registry" role="tab" type="button">Registry</button>
       <button class="tab" data-tab="findings" role="tab" type="button">Findings</button>
+      <button class="tab" data-tab="contract" role="tab" type="button">Contract</button>
       <button class="tab" data-tab="codegen" role="tab" type="button">Codegen</button>
       <button class="tab" data-tab="docs" role="tab" type="button">Docs</button>
     </nav>
@@ -25,11 +26,12 @@
     <div id="error-banner" class="error-banner hidden">⚠ API unreachable — is the ErrorAtlas server running?</div>
     <section id="pane-registry" class="pane" role="tabpanel"></section>
     <section id="pane-findings" class="pane hidden" role="tabpanel"></section>
+    <section id="pane-contract" class="pane hidden" role="tabpanel"></section>
     <section id="pane-codegen" class="pane hidden" role="tabpanel"></section>
     <section id="pane-docs" class="pane hidden" role="tabpanel"></section>
   </main>
 
-  <footer class="site-footer">ErrorAtlas v0.1.0 · MIT · Built by Anik Paul · CLI ⇄ UI parity</footer>
+  <footer class="site-footer">ErrorAtlas v0.2.0 · MIT · Built by Anik Paul · CLI ⇄ UI parity</footer>
 
   <script>window.XT_PORT = __XT_PORT__;</script>
   <script src="app.js?XTransformPort=__XT_PORT__"></script>

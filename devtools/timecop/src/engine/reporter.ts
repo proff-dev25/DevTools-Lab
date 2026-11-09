@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { severityRank } from "./types";
 import type { CensusRow, Finding, Severity, TimeCopReport } from "./types";
+import type { ZoneMatrix } from "./zones";
 import { RULE_CATALOG } from "./rules";
 
 // PATH RULE: the package root is anchored to this module's URL — never process.cwd().
@@ -166,4 +167,34 @@ export function reportToMarkdown(report: TimeCopReport): string {
   for (const r of report.census) L.push(`| ${mdCell(r.kind)} | ${r.occurrences} | ${r.flagged} |`);
   L.push("");
   return L.join("\n");
+}
+
+// ── CSV rendering (for the /api/export?format=csv download, v0.2.0) ─────────
+
+function csvCell(value: string): string {
+  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
+/** Render the findings as CSV — header `code,severity,title,file,line,message,fix`, one row per finding. */
+export function reportToCsv(report: TimeCopReport): string {
+  const header = "code,severity,title,file,line,message,fix";
+  const rows = report.findings.map((f) =>
+    [f.code, f.severity, f.title, f.file ?? "", f.line === undefined ? "" : String(f.line), f.message, f.fix]
+      .map(csvCell)
+      .join(","),
+  );
+  return `${[header, ...rows].join("\n")}\n`;
+}
+
+// ── zone matrix table (for `timecop zones`, v0.2.0) ─────────────────────────
+
+export function zonesTable(matrix: ZoneMatrix): string[] {
+  const rows = matrix.zones.map((z) => [
+    z.zone,
+    z.valid ? paint(GREEN, "✓") : sevPaint("critical", "✗"),
+    String(z.occurrences),
+    z.offsetLabel ?? paint(DIM, "—"),
+    String(z.files.length),
+  ]);
+  return table(["ZONE", "VALID", "OCCURRENCES", "UTC OFFSET", "FILES"], rows);
 }

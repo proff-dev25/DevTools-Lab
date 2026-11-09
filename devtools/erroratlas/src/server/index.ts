@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import { join, resolve } from "node:path";
 import { scan } from "../engine/index";
 import { generateErrorCodesModule } from "../engine/codegen";
-import { getVersion, reportToMarkdown } from "../engine/reporter";
+import { buildContract } from "../engine/contract";
+import { getVersion, reportToCsv, reportToMarkdown } from "../engine/reporter";
 import { renderMarkdown } from "../md";
 import type { ErrorAtlasReport } from "../engine/types";
 
@@ -166,6 +167,18 @@ app.get(
   }),
 );
 
+// API error contract — the client-facing artifact built from the current report (v0.2.0).
+app.get(
+  "/api/contract",
+  h((_req, res) => {
+    if (!lastReport) {
+      res.status(500).json({ error: "no report available — boot scan failed; POST /api/scan to retry" });
+      return;
+    }
+    res.json(buildContract(lastReport));
+  }),
+);
+
 // Scan history — newest first; includes the full stored reports for one-click revisit.
 app.get(
   "/api/history",
@@ -176,16 +189,22 @@ app.get(
   }),
 );
 
-// Report export — download the current report as JSON or Markdown.
+// Report export — download the current report as JSON, Markdown or CSV (v0.2.0).
 app.get(
   "/api/export",
   h((req, res) => {
     const report = lastReport ?? runScan();
-    const format = req.query.format === "md" ? "md" : "json";
+    const format = req.query.format === "md" ? "md" : req.query.format === "csv" ? "csv" : "json";
     if (format === "md") {
       res.set("Content-Type", "text/markdown; charset=utf-8");
       res.set("Content-Disposition", 'attachment; filename="erroratlas-report.md"');
       res.send(reportToMarkdown(report));
+      return;
+    }
+    if (format === "csv") {
+      res.set("Content-Type", "text/csv; charset=utf-8");
+      res.set("Content-Disposition", 'attachment; filename="erroratlas-registry.csv"');
+      res.send(reportToCsv(report));
       return;
     }
     res.set("Content-Type", "application/json; charset=utf-8");
@@ -221,7 +240,7 @@ app.use(express.static(UI_DIR));
 app.use("/api", (_req, res) => {
   res.status(404).json({
     error: "not found",
-    hint: "try /api/health, /api/report, POST /api/scan, POST /api/scan/reset, /api/codegen, /api/history, /api/export?format=json|md, /api/docs",
+    hint: "try /api/health, /api/report, POST /api/scan, POST /api/scan/reset, /api/codegen, /api/contract, /api/history, /api/export?format=json|md|csv, /api/docs",
   });
 });
 

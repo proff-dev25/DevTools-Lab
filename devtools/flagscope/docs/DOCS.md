@@ -110,6 +110,8 @@ The bundled fixture is deliberately indebted: **6 findings — 0 critical, 1 hig
 | `flagscope baseline [dir]` | `--out <file>` (default `.flagscope-baseline.json`) | Write current finding ids as `{"ids":[…]}` | 0, 2 |
 | `flagscope matrix [dir]` | — | ASCII `✓`/`·` lifecycle matrix | 0, 2 |
 | `flagscope codegen [dir]` | `--out <file>` | Generate typed `flags.ts` (stdout or file) | 0, 2 |
+| `flagscope score [dir]` | `--json` | The 0–100 hygiene score + grade (A–F) + per-finding deduction breakdown | 0, 2 |
+| `flagscope cleanup [dir]` | `--out <file>` | The ordered flag-cleanup plan as checklist markdown (stdout or file) | 0, 2 |
 
 Exit codes: **0** clean / within gate · **1** audit gate failed · **2** usage error (bad dir, bad baseline, unknown flag).
 
@@ -127,7 +129,9 @@ Paths: all tool-owned paths resolve via `import.meta.url` (never `process.cwd()`
 | POST | `/api/scan/reset` | Restore the bundled demo fixture as the scan target |
 | GET | `/api/codegen` | `{file: "flags.ts", content}` |
 | GET | `/api/history` | Last 8 scans, newest first (`{entries: [{id, at, target, summary, report}]}`) |
-| GET | `/api/export?format=json\|md` | Download the current report as an attachment |
+| GET | `/api/score` | The hygiene score: `{score (0–100), grade, deductions: [{code, reason, count, weight, total}], breakdown}` |
+| GET | `/api/cleanup` | `{file: "flag-cleanup-plan.md", groups, markdown}` — the ordered cleanup checklist |
+| GET | `/api/export?format=json\|md\|csv` | Download the current report as an attachment (`flagscope-report.json` / `flagscope-report.md` / `flagscope-lifecycle.csv`) |
 | GET | `/api/docs` | `{markdown, html}` — this document rendered |
 | GET | `/` | The web UI (`__XT_PORT__` template placeholders replaced with the real port) |
 | * | unknown `/api/*` | JSON 404 |
@@ -136,10 +140,11 @@ HTML and API responses carry `Cache-Control: no-store`. The port comes from `pro
 
 ## 8. Web UI guide
 
-Four tabs, vanilla JS, no build step, no CDN:
+Five tabs, vanilla JS, no build step, no CDN:
 
-- **Matrix** — four stat cards (Total flags / Ghost / Stale / Unowned), export buttons (`⬇ JSON`, `⬇ MD`), the **Analyze any project** card (type any folder path → **Analyze**; **Demo fixture** restores the bundle), the **Recent scans** card (last 8 scans, click to reopen), and the full lifecycle matrix: `✓` present / `·` absent per field, status chip = worst finding severity, clean rows show `✓ pass`.
+- **Matrix** — four stat cards (Total flags / Ghost / Stale / Unowned), export buttons (`⬇ JSON`, `⬇ MD`, `⬇ CSV`), the **Analyze any project** card (type any folder path → **Analyze**; **Demo fixture** restores the bundle), the **Recent scans** card (last 8 scans, click to reopen), and the full lifecycle matrix: `✓` present / `·` absent per field, status chip = worst finding severity, clean rows show `✓ pass`.
 - **Findings** — severity filter chips (All / Critical / High / Medium / Low / Info) and one card per finding: severity-colored code chip, title, message, mono `file:line`, and a `→ Fix:` action line. Empty state when a filter matches nothing.
+- **Cleanup** — the hygiene score card (0–100 + grade + per-finding deduction breakdown), lifecycle breakdown stats (flags / findings / owned / with expiry), and the copyable cleanup-plan markdown.
 - **Codegen** — the generated typed `flags.ts` in a scrollable `<pre>` with a copy button (Clipboard API with a `textarea` fallback).
 - **Docs** — `docs/DOCS.md`, rendered server-side by the dependency-free Markdown renderer.
 
@@ -153,6 +158,8 @@ Tab data is lazy-loaded on first open and cached in memory; skeletons show while
 | Lifecycle matrix | `matrix` | Matrix table | `flags[]` |
 | Findings | findings table | Finding cards | `findings[]` |
 | Codegen | `codegen` | Codegen tab | `generateFlagsModule()` |
+| Hygiene score | `score` | Cleanup tab score card | `computeScore()` |
+| Cleanup plan | `cleanup` | Cleanup tab plan viewer | `buildCleanupPlan()` |
 | Docs | `docs/DOCS.md` | Docs tab | same file via `/api/docs` |
 
 ## 10. How it helps engineers — three concrete scenarios
@@ -265,11 +272,33 @@ Download the current report as a standalone file from the Matrix toolbar.
 - `⬇ JSON` → `flagscope-report.json` — the full machine-readable report.
 - `⬇ MD` → `flagscope-report.md` — a GitHub-ready Markdown document (summary table,
   findings table, lifecycle matrix).
-- API: `GET /api/export?format=json` or `GET /api/export?format=md`
+- `⬇ CSV` → `flagscope-lifecycle.csv` — the lifecycle matrix as a spreadsheet-friendly table
+  (flag, used/declared locations, sources, owner, expiry, defaults, status, findings).
+- API: `GET /api/export?format=json`, `?format=md` or `?format=csv`
   (served with `Content-Disposition: attachment`).
 
 ### CLI additions
 
 ```bash
 flagscope scan . --out report.json   # write the full JSON report to a file
+flagscope score fixtures/demo-app    # 0–100 hygiene score + grade + deductions
+flagscope cleanup . --out plan.md    # the ordered cleanup checklist as markdown
 ```
+
+## What's new in v0.2.0
+
+**Hygiene score.** Severity counts describe the debt; a score lets you track it.
+`flagscope score` distills the whole report into one number (0–100) and a grade (A–F):
+start at 100 and subtract weight × count per finding — F001 −12, F002 −10, F006 −6,
+F003 −5, F004 −4, F005 −3 — clamped at 0. Grades: ≥90 A · ≥75 B · ≥60 C · ≥40 D · else F.
+Run it before and after a cleanup sprint (or in CI) to see the trend, not just the list.
+
+**Cleanup plan.** `flagscope cleanup` turns findings into an ordered, checkbox-by-checkbox
+markdown plan — delete stale declarations, resolve ghost usages, fix default drift, add owners
+& expiries, rename zombie flags, un-nest nested checks — ending with a suggested PR title and
+verification steps. Every item carries its `file:line`, so it is directly executable.
+
+- CLI: `flagscope score [dir] --json` · `flagscope cleanup [dir] --out <file>`
+- API: `GET /api/score` · `GET /api/cleanup`
+- UI: **Cleanup** tab — score card + deduction breakdown + copyable plan
+- **CSV export** — `⬇ CSV` / `GET /api/export?format=csv` → `flagscope-lifecycle.csv`

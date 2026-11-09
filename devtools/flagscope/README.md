@@ -37,10 +37,11 @@ PORT=3106 bun src/server/index.ts               # web UI → http://localhost:31
 ## What you get
 
 - **Lifecycle matrix** — one row per flag: used? declared? owner? description? expiry? default known?
+- **Hygiene score & cleanup plan** — a 0–100 score with grade (A–F) and per-finding deductions, plus an ordered, checkbox-by-checkbox cleanup plan (`score` / `cleanup` / Cleanup tab)
 - **Findings F001–F006** — stable ids (`F001:FLAG:file:line`), severity-scored (critical → info)
 - **CI audit gate** — `audit` exits 1 on any finding ≥ `--max-severity` that isn't excluded by a committed baseline
 - **Typed codegen** — `flags.ts` const registry + exhaustive `isFlagEnabled()` helper
-- **Web UI** — Matrix (stats + lifecycle table + Analyze any project + Recent scans + export), Findings (severity filters), Codegen (copy button), Docs — no build step, no CDNs
+- **Web UI** — Matrix (stats + lifecycle table + Analyze any project + Recent scans + export), Findings (severity filters), Cleanup (score + plan), Codegen (copy button), Docs — no build step, no CDNs
 
 ## CLI
 
@@ -50,6 +51,8 @@ PORT=3106 bun src/server/index.ts               # web UI → http://localhost:31
 | `audit [dir]` | `--max-severity <level>` (default high), `--baseline <file>` | 0 / 1 / 2 |
 | `baseline [dir]` | `--out <file>` (default `.flagscope-baseline.json`) | 0 / 2 |
 | `matrix [dir]` | — | 0 / 2 |
+| `score [dir]` | `--json` | 0 / 2 |
+| `cleanup [dir]` | `--out <file>` | 0 / 2 |
 | `codegen [dir]` | `--out <file>` | 0 / 2 |
 
 ## Analyze any project
@@ -62,7 +65,9 @@ The web UI's Matrix tab has an **Analyze any project** card: type any project fo
 ## Pro features
 
 - **Scan history** — the last 8 scans with one-click reopen (`GET /api/history`)
-- **Report export** — `⬇ JSON` / `⬇ MD` GitHub-ready downloads (`GET /api/export?format=json|md`)
+- **Report export** — `⬇ JSON` / `⬇ MD` / `⬇ CSV` downloads (`GET /api/export?format=json|md|csv`)
+- **Hygiene score** — `flagscope score` → 0–100 + grade A–F + deduction breakdown (`GET /api/score`)
+- **Cleanup plan** — `flagscope cleanup` → ordered markdown checklist with a suggested PR (`GET /api/cleanup`)
 
 ## Findings reference
 

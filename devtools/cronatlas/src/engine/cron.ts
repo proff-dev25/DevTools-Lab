@@ -365,3 +365,35 @@ export function formatRun(d: Date): string {
     `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC (${days[d.getUTCDay()]})`
   );
 }
+
+// ── minute matching (v0.2.0 — burst timeline helper) ────────────────────────
+
+/**
+ * Memoized parse results for cronMatches(). parseCron is pure, so caching is
+ * behavior-neutral; the timeline evaluates up to 168·60 minutes × schedules.
+ */
+const MATCH_CACHE = new Map<string, ParsedCron | null>();
+
+/**
+ * Does `expr` fire at minute `date` (UTC, minute granularity)?
+ * Pure additive helper for the burst timeline — reuses the exact parser behind
+ * nextRuns()/describeCron(), so it supports the same syntax: 5-field cron
+ * (lists, ranges, steps) and the @aliases. Interval expressions ("every Nms")
+ * are deliberately NOT matched here — the timeline places interval runs
+ * arithmetically. Invalid expressions never match.
+ */
+export function cronMatches(expr: string, date: Date): boolean {
+  const raw = expr.trim();
+  if (raw === "" || isIntervalExpr(raw)) return false;
+  let parsed = MATCH_CACHE.get(raw);
+  if (parsed === undefined) {
+    const result = parseCron(raw);
+    parsed = result.ok ? result.parsed : null;
+    MATCH_CACHE.set(raw, parsed);
+  }
+  if (!parsed) return false;
+  if (!parsed.months.has(date.getUTCMonth() + 1)) return false;
+  if (!dayMatches(parsed, date.getUTCDate(), date.getUTCDay())) return false;
+  if (!parsed.hours.has(date.getUTCHours())) return false;
+  return parsed.minutes.has(date.getUTCMinutes());
+}

@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import { join, resolve } from "node:path";
 import { scan } from "../engine/index";
 import { generateCronAtlas } from "../engine/codegen";
-import { getVersion, reportToMarkdown } from "../engine/reporter";
+import { getVersion, reportToCsv, reportToMarkdown } from "../engine/reporter";
+import { buildTimeline } from "../engine/timeline";
 import { renderMarkdown } from "../md";
 import type { CronAtlasReport } from "../engine/types";
 
@@ -170,16 +171,45 @@ app.get(
   }),
 );
 
-// Report export — download the current report as JSON or Markdown.
+// Burst timeline & collision radar (v0.2.0) — merged minute-by-minute view of
+// every valid schedule in the current report over an `hours`-long UTC window.
+app.get(
+  "/api/timeline",
+  h((req, res) => {
+    if (!lastReport) {
+      res.status(500).json({ error: "no report available — boot scan failed; POST /api/scan to retry" });
+      return;
+    }
+    let hours = 24;
+    const raw = req.query.hours;
+    if (raw !== undefined) {
+      const n = typeof raw === "string" ? Number(raw) : NaN;
+      if (!Number.isInteger(n) || n < 1 || n > 168) {
+        res.status(400).json({ error: "invalid hours — use an integer between 1 and 168" });
+        return;
+      }
+      hours = n;
+    }
+    res.json(buildTimeline(lastReport, hours, new Date()));
+  }),
+);
+
+// Report export — download the current report as JSON, Markdown or CSV.
 app.get(
   "/api/export",
   h((req, res) => {
     const report = lastReport ?? runScan();
-    const format = req.query.format === "md" ? "md" : "json";
+    const format = req.query.format === "md" ? "md" : req.query.format === "csv" ? "csv" : "json";
     if (format === "md") {
       res.set("Content-Type", "text/markdown; charset=utf-8");
       res.set("Content-Disposition", 'attachment; filename="cronatlas-report.md"');
       res.send(reportToMarkdown(report));
+      return;
+    }
+    if (format === "csv") {
+      res.set("Content-Type", "text/csv; charset=utf-8");
+      res.set("Content-Disposition", 'attachment; filename="cronatlas-schedules.csv"');
+      res.send(reportToCsv(report));
       return;
     }
     res.set("Content-Type", "application/json; charset=utf-8");
@@ -215,7 +245,7 @@ app.use(express.static(UI_DIR));
 app.use("/api", (_req, res) => {
   res.status(404).json({
     error: "not found",
-    hint: "try /api/health, /api/report, POST /api/scan, POST /api/scan/reset, /api/codegen, /api/history, /api/export?format=json|md, /api/docs",
+    hint: "try /api/health, /api/report, POST /api/scan, POST /api/scan/reset, /api/codegen, /api/history, /api/timeline, /api/export?format=json|md|csv, /api/docs",
   });
 });
 

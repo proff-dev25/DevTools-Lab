@@ -34,6 +34,7 @@ bun run cli -- audit fixtures/demo-app    # exit 1 — gate works
 bun run cli -- baseline fixtures/demo-app --out /tmp/ea.json
 bun run cli -- audit fixtures/demo-app --baseline /tmp/ea.json   # exit 0 — within baseline
 bun run cli -- codegen fixtures/demo-app  # typed error-codes.ts on stdout
+bun run cli -- contract fixtures/demo-app # the client-facing API error contract (markdown)
 bun run demo                              # scan the fixture + verify golden counts
 PORT=3107 bun src/server/index.ts         # web UI → http://localhost:3107
 ```
@@ -44,7 +45,9 @@ PORT=3107 bun src/server/index.ts         # web UI → http://localhost:3107
 - **Findings A001–A006** — stable ids (`A001:CODE:file:line`), severity-scored (critical → info enum)
 - **CI audit gate** — `audit` exits 1 on any finding ≥ `--max-severity` that isn't excluded by a committed baseline
 - **Typed codegen** — sorted `ERROR_CODES` map, `ErrorCode` union, `AtlasError` class with `code`/`httpStatus`, and an `assertRegistered()` guard
-- **Web UI** — Registry (stats + analyze-any-project + history), Findings (severity filters), Codegen (copy button), Docs — no build step, no CDNs
+- **API error contract** — one deterministic, client-facing artifact: a markdown contract doc, an OpenAPI `responses` map with `x-error-codes`, and unmapped-code warnings (`contract` CLI / `GET /api/contract` / Contract tab)
+- **CSV export** — the reconciled registry as `erroratlas-registry.csv` (`GET /api/export?format=csv` or the `⬇ CSV` button)
+- **Web UI** — Registry (stats + analyze-any-project + history), Findings (severity filters), Contract (status tables + copyable markdown), Codegen (copy button), Docs — no build step, no CDNs
 
 ## CLI
 
@@ -56,6 +59,7 @@ PORT=3107 bun src/server/index.ts         # web UI → http://localhost:3107
 | `audit [dir]` | `--max-severity <level>` (default high), `--baseline <file>` | 0 / 1 / 2 |
 | `baseline [dir]` | `--out <file>` (default `.erroratlas-baseline.json`) | 0 / 2 |
 | `codegen [dir]` | `--out <file>` | 0 / 2 |
+| `contract [dir]` | `--format md\|openapi\|json` (default md), `--out <file>` | 0 / 2 |
 | `demo` | — | 0 |
 
 ## Analyze any project
@@ -68,8 +72,9 @@ The web UI's Registry tab has an **Analyze any project** card: type any project 
 ## Pro features
 
 - **Scan history** — the last 8 scans (boot, demo, custom targets) with one-click reopen (`GET /api/history`)
-- **Report export** — `⬇ JSON` / `⬇ MD` GitHub-ready downloads from the Registry tab (`GET /api/export?format=json|md`)
-- **CLI additions** — `explain`, `registry`, `demo` golden verification
+- **Report export** — `⬇ JSON` / `⬇ MD` / `⬇ CSV` downloads from the Registry tab (`GET /api/export?format=json|md|csv`)
+- **API error contract** — markdown + OpenAPI responses map via `erroratlas contract` / `GET /api/contract` (Contract tab)
+- **CLI additions** — `explain`, `registry`, `contract`, `demo` golden verification
 
 ## Learn more
 

@@ -81,6 +81,51 @@ export interface RegistryRow {
   findings: string[];
 }
 
+// ── API error contract (v0.2.0) ─────────────────────────────────────────────
+// One code as it appears in the published contract (registered rows only,
+// mapped to a valid HTTP status).
+export interface ContractCode {
+  code: string;
+  message: string;
+  severity?: string;
+  usedCount: number;
+  status: string;
+}
+
+/** All registered, status-mapped codes for one HTTP status (ascending order). */
+export interface ContractStatusGroup {
+  status: number;
+  codes: ContractCode[];
+}
+
+/** A code that cannot be published to clients yet, and why. */
+export interface UnmappedCode {
+  code: string;
+  reason: string;
+}
+
+/**
+ * The client-facing API error contract: a human markdown doc + a machine
+ * OpenAPI `responses` map built from one report. Deterministic — the only
+ * wall-clock field is meta.generatedAt (inherited from the report).
+ */
+export interface ErrorContract {
+  meta: { tool: "erroratlas"; version: string; generatedAt: string; dir: string };
+  totals: { registered: number; unregistered: number; dead: number; drifted: number; statuses: number };
+  /** Ascending status; only registered codes with a valid integer httpStatus 400..599. */
+  byStatus: ContractStatusGroup[];
+  /** Unregistered codes + registered entries missing/invalid httpStatus. */
+  unmapped: UnmappedCode[];
+  openapi: {
+    responses: Record<
+      string,
+      { description: string; "x-error-codes": { code: string; message: string; severity?: string }[] }
+    >;
+  };
+  /** Human-readable contract document (same content the CLI prints with --format md). */
+  markdown: string;
+}
+
 export interface ErrorAtlasReport {
   meta: {
     tool: "erroratlas";

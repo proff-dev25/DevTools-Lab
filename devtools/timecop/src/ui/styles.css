@@ -354,3 +354,11 @@ pre.code {
 ::-webkit-scrollbar-thumb { background: #24303f; border-radius: 8px; }
 ::-webkit-scrollbar-thumb:hover { background: #314052; }
 * { scrollbar-width: thin; scrollbar-color: #24303f var(--panel2); }
+
+/* ── v0.2.0 — Toolkit tab (zone matrix + migration checklist) ── */
+.toolkit-card { margin-bottom: 16px; }
+.zone-mark-pass { color: var(--pass); font-weight: 700; }
+.zone-mark-fail { color: var(--critical); font-weight: 700; }
+tr.zone-invalid td { color: var(--muted); }
+.advice-list { margin: 12px 0 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; }
+.advice-list li { margin: 2px 0; }

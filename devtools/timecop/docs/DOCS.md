@@ -112,6 +112,8 @@ The bundled fixture is deliberately broken: **11 findings — 0 critical, 3 high
 | `timecop audit [dir]` | `--max-severity <level>` (default `high`), `--baseline <file>` | Exit 1 if any finding at severity ≥ max survives the baseline | 0, 1, 2 |
 | `timecop baseline [dir]` | `--out <file>` (default `.timecop-baseline.json`) | Write current finding ids as `{"ids":[…]}` | 0, 2 |
 | `timecop codegen [dir]` | `--out <file>` | Generate `safe-time.ts` (stdout or file) | 0, 2 |
+| `timecop zones [dir]` | `--json` | Resolve every tz literal in the target via Intl — IANA validity, occurrences, files, UTC offset sampled at build time, local-time sample + advice | 0, 2 |
+| `timecop migration [dir]` | `--out <file>`, `--json` | Build the legacy moment/`getYear` migration checklist from a fresh scan — markdown to stdout, a file, or JSON | 0, 2 |
 | `timecop demo` | — | Scan the fixture and verify the golden counts (always exits 0) | 0 |
 
 Exit codes: **0** clean / within gate · **1** audit gate failed · **2** usage error (bad dir, bad baseline, unknown flag).
@@ -130,7 +132,9 @@ Paths: all tool-owned paths resolve via `import.meta.url` (never `process.cwd()`
 | POST | `/api/scan/reset` | Restore the bundled demo fixture as the scan target |
 | GET | `/api/codegen` | `{file: "safe-time.ts", content}` |
 | GET | `/api/history` | Last 8 scans, newest first (`{entries: [{id, at, target, summary, report}]}`) |
-| GET | `/api/export?format=json\|md` | Download the current report as an attachment (`timecop-report.json` / `timecop-report.md`) |
+| GET | `/api/zones` | `ZoneMatrix` — every tz literal resolved against Intl: `{meta, sampleUtcIso, totals: {distinctZones, invalidLiterals, occurrences}, zones: [{zone, valid, occurrences, files, offsetMinutes, offsetLabel, sampleLocalIso}], advice}` |
+| GET | `/api/migration` | `MigrationPlan` — T008 findings as a moment/`getYear` checklist + top-5 file hotspots + printable `markdown` |
+| GET | `/api/export?format=json\|md\|csv` | Download the current report as an attachment (`timecop-report.json` / `timecop-report.md` / `timecop-findings.csv`) |
 | GET | `/api/docs` | `{markdown, html}` — this document rendered |
 | GET | `/` | The web UI (`__XT_PORT__` template placeholders replaced with the real port) |
 | * | unknown `/api/*` | JSON 404 |
@@ -148,6 +152,8 @@ Four tabs, vanilla JS, no build step, no CDN:
 
 Tab data is lazy-loaded on first open and cached in memory; skeletons show while loading; if the API is unreachable you get `⚠ API unreachable — is the TimeCop server running?`. The layout is responsive: stat cards go 4 → 2 columns under 900px and 1 column under 560px.
 
+The **Toolkit** tab (new in v0.2.0 — a fifth tab between Findings and Codegen) holds two cards. **Zone matrix** resolves every tz literal in the current scan target against the Intl/ICU zone database: a table of ZONE | VALID | OCCURRENCES | UTC OFFSET (SAMPLED) | FILES — invalid rows show a red ✗ and render dimmed — plus deterministic advice lines (fix T006 literals, move hardcoded T007 zones to config, remember offsets change with DST). **Legacy migration checklist** renders the T008-derived migration plan as Markdown in a scrollable `<pre>` with a ⧉ Copy button (Clipboard API + `textarea` fallback). Both cards are lazy-loaded, cached, and invalidated whenever a new scan is applied. The Overview toolbar also gains a **⬇ CSV** button next to ⬇ JSON / ⬇ MD — it downloads the findings as `timecop-findings.csv` (`GET /api/export?format=csv`).
+
 ## 9. CLI ⇄ UI parity
 
 | Data | CLI surface | UI surface | Same source |
@@ -158,6 +164,9 @@ Tab data is lazy-loaded on first open and cached in memory; skeletons show while
 | Rule catalog | `rules` | Docs tab rules table | `RULE_CATALOG` |
 | Codegen | `codegen` | Codegen tab | `generateSafeTime()` |
 | Docs | `docs/DOCS.md` | Docs tab | same file via `/api/docs` |
+| Zone matrix | `zones` | Toolkit tab — zone matrix card | `buildZones()` via `GET /api/zones` |
+| Migration checklist | `migration` | Toolkit tab — checklist card | `buildMigration()` via `GET /api/migration` |
+| CSV findings download | — (JSON report via `scan --out`) | `⬇ CSV` button (Overview) | `reportToCsv()` via `GET /api/export?format=csv` |
 
 ## 10. How it helps engineers — three concrete scenarios
 
@@ -280,7 +289,8 @@ Download the current report as a standalone file from the Overview toolbar.
 - `⬇ JSON` → `timecop-report.json` — the full machine-readable report.
 - `⬇ MD` → `timecop-report.md` — a GitHub-ready Markdown document (summary table,
   findings table, time-surface census).
-- API: `GET /api/export?format=json` or `GET /api/export?format=md`
+- `⬇ CSV` → `timecop-findings.csv` — one row per finding (`code,severity,title,file,line,message,fix`, RFC-style escaping).
+- API: `GET /api/export?format=json`, `GET /api/export?format=md` or `GET /api/export?format=csv`
   (served with `Content-Disposition: attachment`).
 
 ### CLI additions
@@ -289,4 +299,17 @@ Download the current report as a standalone file from the Overview toolbar.
 timecop rules                              # print the T001–T008 catalog
 timecop codegen . --out src/safe-time.ts   # drop the safe-time helpers next to your code
 timecop demo                               # scan the fixture + verify the golden counts
+timecop zones fixtures/demo-app --json     # resolve every tz literal via Intl
+timecop migration fixtures/demo-app --out MIGRATION.md
 ```
+
+## What's new in v0.2.0
+
+v0.1.0 *counted* tz literals; v0.2.0 *resolves* them. Knowing a codebase says "America/Chicago" five times is trivia — knowing whether each zone is a real IANA name and what UTC offset it sits at right now is actionable.
+
+- **Zone matrix** (`timecop zones` / `GET /api/zones`, new `src/engine/zones.ts`) — a lightweight read-only pass with the existing walker + surface scanner collects every tz literal and resolves it against `Intl.supportedValuesOf("timeZone")` case-insensitively (canonical IANA name, alias fallback) — zero new dependencies. Offsets are sampled at build time via `Intl.DateTimeFormat` `longOffset` parsing, each zone gets a local-time sample of the build instant, and deterministic advice lines call out T006/T007 cleanup.
+- **Migration checklist** (`timecop migration` / `GET /api/migration`, new `src/engine/migration.ts`) — T008 findings become a ready-to-execute plan: moment call sites → Temporal/dayjs/date-fns, `getYear`/`setYear` → `getFullYear`/`setFullYear`, the five highest-risk files, and verify steps. Printable markdown (`--out`), machine JSON (`--json`).
+- **Toolkit tab** — both artifacts in the web UI (zone matrix table + checklist viewer with ⧉ Copy), lazily loaded, cached, and invalidated on every new scan.
+- **CSV export** — `GET /api/export?format=csv` → `timecop-findings.csv` (header `code,severity,title,file,line,message,fix`, one row per finding, RFC-style escaping) + a `⬇ CSV` button in the Overview, so findings land in spreadsheets and CI dashboards.
+- CLI ⇄ UI parity holds on every new endpoint; scan rules, fixtures and the golden demo are untouched — JSON/MD exports stay byte-identical.
+

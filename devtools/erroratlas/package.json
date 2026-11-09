@@ -1,6 +1,6 @@
 {
   "name": "erroratlas",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A versioned error-code registry with codegen & drift gates — scans throw sites + registries, flags error-code drift, gates CI, and generates a typed error module.",
   "type": "module",
   "license": "MIT",

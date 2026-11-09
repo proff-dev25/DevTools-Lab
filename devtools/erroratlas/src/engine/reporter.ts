@@ -182,3 +182,38 @@ export function reportToMarkdown(report: ErrorAtlasReport): string {
   L.push("");
   return L.join("\n");
 }
+
+// ── CSV rendering (for /api/export?format=csv — v0.2.0) ─────────────────────
+
+/** RFC-4180-style escaping: quote cells containing quotes/commas/CR/LF, double inner quotes. */
+function csvCell(value: string | number | boolean): string {
+  const s = String(value);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/**
+ * Render the reconciled registry as CSV — one row per RegistryRow, header first,
+ * registry order (sorted by code). Absent optional values become empty cells.
+ */
+export function reportToCsv(report: ErrorAtlasReport): string {
+  const lines = ["code,registered,message,http_status,severity,registered_in,used_count,used_in,status,findings"];
+  for (const r of report.registry) {
+    lines.push(
+      [
+        csvCell(r.code),
+        csvCell(r.registered),
+        csvCell(r.message ?? ""),
+        csvCell(r.httpStatus !== undefined ? r.httpStatus : ""),
+        csvCell(r.severity ?? ""),
+        csvCell(
+          r.registeredIn ? `${r.registeredIn.file}:${r.registeredIn.line} (${r.registeredIn.source})` : "",
+        ),
+        csvCell(r.usedIn.length),
+        csvCell(r.usedIn.join(";")),
+        csvCell(r.status),
+        csvCell(r.findings.join(";")),
+      ].join(","),
+    );
+  }
+  return `${lines.join("\n")}\n`;
+}

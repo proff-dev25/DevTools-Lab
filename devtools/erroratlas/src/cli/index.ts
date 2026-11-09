@@ -1,8 +1,9 @@
 import { Command, CommanderError } from "commander";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { scan } from "../engine/index";
+import { buildContract } from "../engine/contract";
 import {
   findingsTable,
   getVersion,
@@ -98,6 +99,8 @@ Examples:
   $ erroratlas audit . --baseline .erroratlas-baseline.json
   $ erroratlas baseline fixtures/demo-app --out /tmp/ea-baseline.json
   $ erroratlas codegen fixtures/demo-app --out src/error-codes.ts
+  $ erroratlas contract fixtures/demo-app --format md
+  $ erroratlas contract fixtures/demo-app --format openapi --out api/error-contract.openapi.json
   $ erroratlas demo
 
 Exit codes:
@@ -249,6 +252,48 @@ program
       console.log(`error-codes.ts written: ${outPath}`);
     } else {
       process.stdout.write(module);
+    }
+  });
+
+program
+  .command("contract")
+  .description(
+    "build the client-facing API error contract (markdown doc / OpenAPI responses map / full JSON)",
+  )
+  .argument("[dir]", "directory to scan", ".")
+  .option("--format <format>", "output format: md|openapi|json", "md")
+  .option("--out <file>", "write the contract to this file instead of stdout")
+  .action((dir: string, opts: { format?: string; out?: string }) => {
+    const format = opts.format ?? "md";
+    if (format !== "md" && format !== "openapi" && format !== "json") {
+      failUsage(`invalid --format "${format}" (use md|openapi|json)`);
+    }
+    const report = scan(resolveScanDir(dir));
+    const contract = buildContract(report);
+    let artifact: string;
+    let defaultName: string;
+    if (format === "openapi") {
+      artifact = `${JSON.stringify(contract.openapi, null, 2)}\n`;
+      defaultName = "error-contract.openapi.json";
+    } else if (format === "json") {
+      artifact = `${JSON.stringify(contract, null, 2)}\n`;
+      defaultName = "error-contract.json";
+    } else {
+      artifact = contract.markdown;
+      defaultName = "error-contract.md";
+    }
+    if (opts.out) {
+      let outPath = resolveOutFile(opts.out);
+      try {
+        if (statSync(outPath).isDirectory()) outPath = join(outPath, defaultName);
+      } catch {
+        // not an existing directory — use the path as given
+      }
+      mkdirSync(dirname(outPath), { recursive: true });
+      writeFileSync(outPath, artifact);
+      console.log(`error contract written: ${outPath}`);
+    } else {
+      process.stdout.write(artifact);
     }
   });
 

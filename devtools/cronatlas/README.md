@@ -39,10 +39,11 @@ PORT=3105 bun src/server/index.ts               # web UI → http://localhost:31
 ## What you get
 
 - **Schedule census** — every cron/interval/workflow/crontab declaration: expression, humanized cadence, kind badge, `file:line`, timezone, next 3 UTC runs
+- **Burst timeline & collision radar** — the merged UTC view of when jobs fire together: runs per hour, busiest hour, quiet hours, and the exact collision minutes (`timeline` / Timeline tab)
 - **Findings C001–C006** — stable ids (`C001:<expr>:<file>:<line>`), severity-scored (critical → info)
 - **CI audit gate** — `audit` exits 1 on any finding ≥ `--max-severity` that isn't excluded by a committed baseline
 - **Typed codegen** — `cron-atlas.ts`: `AtlasSchedule` interface, sorted `SCHEDULES`, `describeCron()` humanizer, `nextRuns()` calculator — zero imports, compiles clean
-- **Web UI** — Schedules (stats + census + analyze-any-project + history), Findings (severity filters), Codegen (copy button), Docs — no build step, no CDNs
+- **Web UI** — Schedules (stats + census + analyze-any-project + history), Findings (severity filters), Timeline (burst radar), Codegen (copy button), Docs — no build step, no CDNs
 
 ## CLI
 
@@ -50,6 +51,7 @@ PORT=3105 bun src/server/index.ts               # web UI → http://localhost:31
 | --- | --- | --- |
 | `scan [dir]` | `--json`, `--out <file>` | 0 / 2 |
 | `census [dir]` | `--json` | 0 / 2 |
+| `timeline [dir]` | `--hours <n>` (1–168, default 24), `--json` | 0 / 2 |
 | `explain '<expr>'` | — | 0 / 2 |
 | `audit [dir]` | `--max-severity <level>` (default high), `--baseline <file>` | 0 / 1 / 2 |
 | `baseline [dir]` | `--out <file>` (default `.cronatlas-baseline.json`) | 0 / 2 |
@@ -66,7 +68,8 @@ The web UI's Schedules tab has an **Analyze any project** card: type any project
 ## Pro features
 
 - **Scan history** — the last 8 scans (boot, demo, custom targets) with one-click reopen (`GET /api/history`)
-- **Report export** — `⬇ JSON` / `⬇ MD` GitHub-ready downloads from the Schedules tab (`GET /api/export?format=json|md`)
+- **Report export** — `⬇ JSON` / `⬇ MD` / `⬇ CSV` downloads from the Schedules tab (`GET /api/export?format=json|md|csv`)
+- **Burst timeline** — collision minutes + per-hour run estimates for the next N hours (`cronatlas timeline` / `GET /api/timeline` / Timeline tab)
 - **`explain`** — humanize any expression and print its next 5 UTC run times
 
 ## Learn more

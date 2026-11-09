@@ -4,7 +4,9 @@ import { fileURLToPath } from "node:url";
 import { join, resolve } from "node:path";
 import { scan } from "../engine/index";
 import { generateFlagsModule } from "../engine/codegen";
-import { getVersion, reportToMarkdown } from "../engine/reporter";
+import { getVersion, reportToMarkdown, reportToCsv } from "../engine/reporter";
+import { computeScore } from "../engine/score";
+import { buildCleanupPlan } from "../engine/cleanup";
 import { renderMarkdown } from "../md";
 import type { FlagScopeReport } from "../engine/types";
 
@@ -160,6 +162,30 @@ app.get(
   }),
 );
 
+// v0.2.0 — hygiene score: 0–100 + grade + deduction breakdown for the last report.
+app.get(
+  "/api/score",
+  h((_req, res) => {
+    if (!lastReport) {
+      res.status(500).json({ error: "no report available — boot scan failed; POST /api/scan to retry" });
+      return;
+    }
+    res.json(computeScore(lastReport));
+  }),
+);
+
+// v0.2.0 — prioritized cleanup plan (markdown checklist) for the last report.
+app.get(
+  "/api/cleanup",
+  h((_req, res) => {
+    if (!lastReport) {
+      res.status(500).json({ error: "no report available — boot scan failed; POST /api/scan to retry" });
+      return;
+    }
+    res.json(buildCleanupPlan(lastReport));
+  }),
+);
+
 // Scan history — newest first; includes the full stored reports for one-click revisit.
 app.get(
   "/api/history",
@@ -170,16 +196,22 @@ app.get(
   }),
 );
 
-// Report export — download the current report as JSON or Markdown.
+// Report export — download the current report as JSON, Markdown or CSV.
 app.get(
   "/api/export",
   h((req, res) => {
     const report = lastReport ?? runScan();
-    const format = req.query.format === "md" ? "md" : "json";
+    const format = req.query.format === "md" ? "md" : req.query.format === "csv" ? "csv" : "json";
     if (format === "md") {
       res.set("Content-Type", "text/markdown; charset=utf-8");
       res.set("Content-Disposition", 'attachment; filename="flagscope-report.md"');
       res.send(reportToMarkdown(report));
+      return;
+    }
+    if (format === "csv") {
+      res.set("Content-Type", "text/csv; charset=utf-8");
+      res.set("Content-Disposition", 'attachment; filename="flagscope-lifecycle.csv"');
+      res.send(reportToCsv(report));
       return;
     }
     res.set("Content-Type", "application/json; charset=utf-8");
@@ -215,7 +247,7 @@ app.use(express.static(UI_DIR));
 app.use("/api", (_req, res) => {
   res.status(404).json({
     error: "not found",
-    hint: "try /api/health, /api/report, POST /api/scan, POST /api/scan/reset, /api/codegen, /api/history, /api/export?format=json|md, /api/docs",
+    hint: "try /api/health, /api/report, POST /api/scan, POST /api/scan/reset, /api/codegen, /api/history, /api/score, /api/cleanup, /api/export?format=json|md|csv, /api/docs",
   });
 });
 

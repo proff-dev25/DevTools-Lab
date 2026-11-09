@@ -1,5 +1,5 @@
 /* TimeCop UI — vanilla SPA. No build step, no CDNs, no dependencies.
- * Tabs: Overview | Findings | Codegen | Docs.
+ * Tabs: Overview | Findings | Toolkit | Codegen | Docs.
  * Tab data is lazy-loaded on first open and cached in memory.
  */
 (() => {
@@ -18,16 +18,19 @@
   const state = {
     report: null,
     codegen: null,
+    zones: null,
+    migration: null,
     history: null,
     docs: null,
     filter: "all",
-    loaded: { overview: false, findings: false, codegen: false, docs: false },
+    loaded: { overview: false, findings: false, toolkit: false, codegen: false, docs: false },
   };
 
   const $ = (sel) => document.querySelector(sel);
   const panes = {
     overview: $("#pane-overview"),
     findings: $("#pane-findings"),
+    toolkit: $("#pane-toolkit"),
     codegen: $("#pane-codegen"),
     docs: $("#pane-docs"),
   };
@@ -100,6 +103,7 @@
       '<button class="btn" id="rescan" type="button">↻ Re-scan</button>' +
       '<button class="btn ghost" id="export-json" type="button" title="Download the current report as JSON">⬇ JSON</button>' +
       '<button class="btn ghost" id="export-md" type="button" title="Download the current report as Markdown">⬇ MD</button>' +
+      '<button class="btn ghost" id="export-csv" type="button" title="Download the findings as CSV">⬇ CSV</button>' +
       "</div>" +
       '<div class="card target-card">' +
       '<h3 class="card-title">Analyze any project</h3>' +
@@ -149,14 +153,15 @@
     loadHistory();
   }
 
-  // ── Export (report download: JSON / Markdown) ───────────────
+  // ── Export (report download: JSON / Markdown / CSV) ──────────
   async function downloadExport(format) {
     const res = await fetch("/api/export?format=" + format + "&XTransformPort=" + window.XT_PORT);
     if (!res.ok) throw new Error("HTTP " + res.status);
     const blob = await res.blob();
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = format === "md" ? "timecop-report.md" : "timecop-report.json";
+    const names = { json: "timecop-report.json", md: "timecop-report.md", csv: "timecop-findings.csv" };
+    a.download = names[format] || "timecop-report.json";
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -187,6 +192,7 @@
     };
     bind("#export-json", "json");
     bind("#export-md", "md");
+    bind("#export-csv", "csv");
   }
 
   // ── Recent scans (history) ──────────────────────────────────
@@ -236,6 +242,10 @@
     // Codegen output depends on the report — invalidate the cache.
     state.codegen = null;
     state.loaded.codegen = false;
+    // Toolkit data (zone matrix + migration) depends on the report too — invalidate.
+    state.zones = null;
+    state.migration = null;
+    state.loaded.toolkit = false;
     setVersion(report.meta.version);
     renderOverview(report);
     renderFindings(report);
@@ -405,6 +415,94 @@
     }
   }
 
+  // ── Toolkit (zone matrix + legacy migration checklist, v0.2.0) ─
+  function renderToolkit(zones, plan) {
+    const zoneRows = zones.zones
+      .map((z) => {
+        const mark = z.valid
+          ? '<span class="zone-mark-pass">✓</span>'
+          : '<span class="zone-mark-fail">✗</span>';
+        return (
+          "<tr" + (z.valid ? "" : ' class="zone-invalid"') + ">" +
+          '<td class="key">' + esc(z.zone) + "</td>" +
+          '<td class="center">' + mark + "</td>" +
+          '<td class="center">' + z.occurrences + "</td>" +
+          "<td>" + esc(z.offsetLabel || "—") + "</td>" +
+          '<td class="center" title="' + esc(z.files.join(", ")) + '">' + z.files.length + "</td>" +
+          "</tr>"
+        );
+      })
+      .join("");
+
+    const adviceItems = zones.advice.map((line) => "<li>" + esc(line) + "</li>").join("");
+    const t = plan.totals;
+
+    panes.toolkit.innerHTML =
+      '<h2 class="h-title">Toolkit</h2>' +
+      '<div class="subtle" style="margin-bottom:16px">Zone resolution and legacy-API migration aids for the current scan target.</div>' +
+      '<div class="card toolkit-card">' +
+      '<h3 class="card-title">Zone matrix</h3>' +
+      '<div class="subtle" style="margin-bottom:8px">' + zones.totals.distinctZones + " distinct zone(s) · " +
+      zones.totals.invalidLiterals + " invalid · " + zones.totals.occurrences +
+      " occurrence(s) · offsets sampled at " + esc(zones.sampleUtcIso) + " — they change with DST.</div>" +
+      (zones.zones.length
+        ? '<div class="scroll-x">' +
+          '<table class="matrix">' +
+          "<thead><tr>" +
+          "<th>ZONE</th>" +
+          "<th>VALID</th>" +
+          '<th class="center">OCCURRENCES</th>' +
+          "<th>UTC OFFSET (SAMPLED)</th>" +
+          '<th class="center">FILES</th>' +
+          "</tr></thead>" +
+          "<tbody>" + zoneRows + "</tbody>" +
+          "</table></div>"
+        : '<div class="empty">No tz literals found in this target.</div>') +
+      '<ul class="advice-list">' + adviceItems + "</ul>" +
+      "</div>" +
+      '<div class="card">' +
+      '<div class="toolbar">' +
+      "<div>" +
+      '<h3 class="card-title" style="margin-bottom:2px">Legacy migration checklist</h3>' +
+      '<div class="subtle">' + t.moment + " moment · " + t.legacyGetYear + " getYear/setYear · " +
+      t.hotspots + " hotspot file(s) · from " + t.findingsTotal + " finding(s) total</div>" +
+      "</div>" +
+      '<button class="btn ghost" id="copy-migration" type="button">⧉ Copy</button>' +
+      "</div>" +
+      '<pre class="code" id="migration-pre">' + esc(plan.markdown) + "</pre>" +
+      "</div>";
+
+    const btn = $("#copy-migration");
+    if (btn) {
+      btn.addEventListener("click", async () => {
+        const text = plan.markdown;
+        let ok = false;
+        try {
+          await navigator.clipboard.writeText(text);
+          ok = true;
+        } catch (err) {
+          // textarea fallback for non-secure contexts
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            ok = document.execCommand("copy");
+          } catch (err2) {
+            ok = false;
+          }
+          ta.remove();
+        }
+        btn.textContent = ok ? "✓ Copied" : "✗ Copy failed";
+        setTimeout(() => {
+          btn.textContent = "⧉ Copy";
+        }, 1600);
+      });
+    }
+  }
+
   // ── Docs ────────────────────────────────────────────────────
   function renderDocs(data) {
     panes.docs.innerHTML = '<div class="docs">' + data.html + "</div>";
@@ -423,6 +521,14 @@
         setVersion(report.meta.version);
         if (tab === "overview") renderOverview(report);
         else renderFindings(report);
+      } else if (tab === "toolkit") {
+        const [zones, migration] = await Promise.all([
+          state.zones ?? api("/api/zones"),
+          state.migration ?? api("/api/migration"),
+        ]);
+        state.zones = zones;
+        state.migration = migration;
+        renderToolkit(zones, migration);
       } else if (tab === "codegen") {
         if (!state.codegen) state.codegen = await api("/api/codegen");
         renderCodegen(state.codegen);

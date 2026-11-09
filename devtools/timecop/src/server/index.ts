@@ -4,7 +4,9 @@ import { fileURLToPath } from "node:url";
 import { join, resolve } from "node:path";
 import { scan, surfaceTotal } from "../engine/index";
 import { generateSafeTime } from "../engine/codegen";
-import { getVersion, reportToMarkdown } from "../engine/reporter";
+import { getVersion, reportToCsv, reportToMarkdown } from "../engine/reporter";
+import { buildZones } from "../engine/zones";
+import { buildMigration } from "../engine/migration";
 import { renderMarkdown } from "../md";
 import type { TimeCopReport } from "../engine/types";
 
@@ -169,16 +171,42 @@ app.get(
   }),
 );
 
-// Report export — download the current report as JSON or Markdown.
+// Zone matrix — every tz literal in the current target resolved via Intl (v0.2.0).
+app.get(
+  "/api/zones",
+  h((_req, res) => {
+    res.json(buildZones(lastScanDir ?? FIXTURE_DIR));
+  }),
+);
+
+// Legacy migration checklist — derived from the last report's T008 findings (v0.2.0).
+app.get(
+  "/api/migration",
+  h((_req, res) => {
+    if (!lastReport) {
+      res.status(500).json({ error: "no report available — boot scan failed; POST /api/scan to retry" });
+      return;
+    }
+    res.json(buildMigration(lastReport));
+  }),
+);
+
+// Report export — download the current report as JSON, Markdown or CSV.
 app.get(
   "/api/export",
   h((req, res) => {
     const report = lastReport ?? runScan();
-    const format = req.query.format === "md" ? "md" : "json";
+    const format = req.query.format === "md" ? "md" : req.query.format === "csv" ? "csv" : "json";
     if (format === "md") {
       res.set("Content-Type", "text/markdown; charset=utf-8");
       res.set("Content-Disposition", 'attachment; filename="timecop-report.md"');
       res.send(reportToMarkdown(report));
+      return;
+    }
+    if (format === "csv") {
+      res.set("Content-Type", "text/csv; charset=utf-8");
+      res.set("Content-Disposition", 'attachment; filename="timecop-findings.csv"');
+      res.send(reportToCsv(report));
       return;
     }
     res.set("Content-Type", "application/json; charset=utf-8");
@@ -214,7 +242,7 @@ app.use(express.static(UI_DIR));
 app.use("/api", (_req, res) => {
   res.status(404).json({
     error: "not found",
-    hint: "try /api/health, /api/report, POST /api/scan, POST /api/scan/reset, /api/codegen, /api/history, /api/export?format=json|md, /api/docs",
+    hint: "try /api/health, /api/report, POST /api/scan, POST /api/scan/reset, /api/codegen, /api/history, /api/export?format=json|md|csv, /api/zones, /api/migration, /api/docs",
   });
 });
 
