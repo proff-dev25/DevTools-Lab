@@ -156,7 +156,7 @@
       panes.docs.innerHTML = skeletons(4);
       const d = await api("/api/docs");
       state.docs = d;
-      panes.docs.innerHTML = '<article class="docs card">' + d.html + "</article>";
+      panes.docs.innerHTML = '<div class="docs">' + d.html + "</div>";
       return;
     }
   }

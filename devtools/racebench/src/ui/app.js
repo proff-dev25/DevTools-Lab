@@ -462,7 +462,7 @@
     skeleton(panel, 5);
     const docs = await guard(() => get("/api/docs"));
     panel.innerHTML = "";
-    const wrap = el("div", "card docs-content");
+    const wrap = el("div", "docs");
     wrap.innerHTML = docs.html;
     panel.appendChild(wrap);
     loaded.docs = true;

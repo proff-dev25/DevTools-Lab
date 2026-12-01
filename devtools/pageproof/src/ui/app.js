@@ -506,7 +506,7 @@
     panel.innerHTML = skeletons(4);
     try {
       const docs = await api("/api/docs");
-      panel.innerHTML = `<div class="card docs-body">${docs.html}</div>`;
+      panel.innerHTML = `<div class="docs">${docs.html}</div>`;
       state.docsLoaded = true;
     } catch {
       showBanner();

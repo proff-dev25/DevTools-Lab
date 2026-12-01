@@ -355,6 +355,7 @@ pre.code {
   margin: 0;
   color: var(--text);
 }
+/* ── docs (rendered markdown) ──────────────────────────────── */
 .docs h1 { font-size: 22px; margin: 26px 0 10px; }
 .docs h2 { font-size: 17px; margin: 26px 0 8px; padding-top: 6px; border-top: 1px solid var(--border); }
 .docs h3 { font-size: 15px; margin: 20px 0 6px; color: var(--accent); }
