@@ -144,7 +144,7 @@ Data flow:
 
 ```bash
 bun install
-bun run demo                                       # plan → dry-run → crash-sim → resume → verify → explode-demo
+bun run demo                                       # golden gate — exit 1 on mismatch
 bun run cli -- plan normalize-emails               # the plan card
 bun run cli -- dry-run normalize-emails --samples 20
 bun run cli -- run normalize-emails --i-am-sure    # refuses without a dry-run marker (B005)
@@ -167,9 +167,9 @@ The bundled fixture is deterministic: **4,000 rows · 16 batches @ 250 · 250 di
 | `backfillkit cancel <runId>` | `--force` | Mark for cancellation; `--force` marks the ledger cancelled immediately (dead runner) | 0, 2 |
 | `backfillkit verify <runId>` | — | All invariants over the FULL output + row-count diff + sample re-diff; exit 1 on failure; completed runs only | 0, 1, 2 |
 | `backfillkit compare <a> <b>` | `--json` | Side-by-side two runs: def, transform, source, status, progress %, rows, batches done/total, failed batches, errors, skipped-completed, duration, avg/peak throughput (from ledger samples), B − A deltas and the `doneBatchIds` set diff. Informational — reads two ledgers, writes nothing | 0, 2 |
-| `backfillkit demo` | — | plan → dry-run → crash-sim(5) → resume → verify → explode-demo with golden checks; always exit 0 | 0 |
+| `backfillkit demo` | — | plan → dry-run → crash-sim(5) → resume → verify → explode-demo with golden checks; exit 1 on golden mismatch | 0, 1 |
 
-Exit codes: **0** ok · **1** failed run / verify failure / dry-run gate · **2** usage error (bad def, bad runId, missing `--i-am-sure`, bad flag).
+Exit codes: **0** ok · **1** failed run / verify failure / dry-run gate / demo golden mismatch · **2** usage error (bad def, bad runId, missing `--i-am-sure`, bad flag).
 
 Paths: all tool-owned paths resolve via `import.meta.url` (never `process.cwd()`); relative arguments resolve against the BackfillKit package directory.
 
@@ -239,13 +239,15 @@ The server's runner **is** the CLI's runner (`executeRun`) — parity by constru
 | B004 | high | `throttleRowsPerSec` exceeds the 5,000 rows/s safe default | `B004:<def>:<throttle>` |
 | B005 | medium | `run` attempted with no prior dry-run for the def (`data/out/<name>/.dryrun-done` missing) | `B005:<def>` |
 
+**Demo path honesty:** `bun run demo` covers B001/B002 (explode-demo) and the B005 dry-run marker flow. It does **not** plant B003 (stale checkpoint) or B004 (unsafe throttle) — exercise those via `plan`/`resume` after mutating `users.jsonl`, or a def with `throttleRowsPerSec` > 5,000.
+
 Severity order: critical > high > medium > low > info. Finding shape mirrors the tool family: `{id, code, severity, title, detail, evidence, fix, docsAnchor}`.
 
 ## 12. How it helps developers — three concrete scenarios
 
 ### Scenario A — rehearsing the Friday-5pm migration
 
-You inherit "backfill 40M rows: lowercase all emails". Instead of hoping, you write a 12-line def, then:
+You inherit "backfill 40M rows: lowercase all emails" (a production-scale story — the MVP reads **JSONL**, not SQL; the bundled golden fixture is **4,000 rows**). Instead of hoping, you write a 12-line def, then:
 
 ```bash
 backfillkit dry-run normalize-emails --samples 20   # 250 changed rows shown field-by-field, 0 writes
@@ -305,7 +307,7 @@ The `skippedCompleted` counter in the ledger and the Runs tab is the zero-rework
 ```bash
 bun install
 bunx tsc --noEmit                              # typecheck must stay clean
-bun run demo                                   # golden: 4000 rows · 16 batches · 250 changed · [9,19,29,39]
+bun run demo                                   # golden gate — exit 1 on mismatch (4000 rows · 16 batches · 250 changed · [9,19,29,39])
 ```
 
 `fixtures/demo-dataset` is the golden test: it must always produce exactly the GOLDEN numbers above (see `fixtures/demo-dataset/README.md`). If you change the engine, make the fixture agree — and keep the no-build-step, no-test-framework, no-CDN, no-eval philosophy intact. PRs welcome.

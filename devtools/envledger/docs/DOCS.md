@@ -208,7 +208,7 @@ The walker skips `node_modules/`, `.git/`, `dist/`, `build/`, `.next/`, `coverag
 | E001 | critical | Used in code but declared nowhere — boots as `undefined` |
 | E002 | low | Declared but never read — dead config (`NODE_ENV` and `npm_*` excluded; `PORT` is a normal variable) |
 | E003 | high | Declared in compose / Dockerfile / CI but missing from `.env.example` (secret-classified or CI-declared keys) |
-| E004 | critical | Secret-classified key in `.env.example` with a non-placeholder value (`<…>`, `changeme`, `xxx`, `example`, `your-*` or empty count as placeholders) |
+| E004 | critical | Secret-classified key in `.env.example` with a non-placeholder value (placeholders are empty, `<…>`, or whole-value `changeme` / `xxx` / `example` / `your-*` — substring matches do not count) |
 | E005 | info | Type guess — value parses as number / boolean / http(s) URL, or the key is read via `Number(process.env.X)`; one finding per key |
 | E006 | medium | Exists only in `.env.example` and is unused — stale example entry |
 
@@ -243,12 +243,12 @@ The walker skips `node_modules/`, `.git/`, `dist/`, `build/`, `.next/`, `coverag
 ## 15. Contributing
 
 ```bash
-bun install
-bunx tsc --noEmit                              # typecheck must stay clean
-bun run cli -- scan fixtures/demo-app --json   # golden: 12 findings
+npm install
+npx tsc --noEmit                 # typecheck must stay clean
+npm run demo                     # golden gate — exit 1 on mismatch
 ```
 
-`fixtures/demo-app` is the golden test: it must always produce exactly 4 critical / 3 high / 0 medium / 2 low / 3 info findings. If you change the engine, make the fixture agree — and keep the no-build-step, no-test-framework, no-CDN philosophy intact. PRs welcome.
+`fixtures/demo-app` is the golden test: it must always produce exactly **12 findings — 4 critical / 3 high / 0 medium / 2 low / 3 info** (E001×3, E002×2, E003×3, E004×1, E005×3). The fixture ships `.env.example` with a planted `sk_live_…` value for E004. E006 is implemented but not planted (medium stays 0). If you change the engine, update the fixture and `GOLDEN` in `src/cli/index.ts` together.
 
 ## 16. License
 

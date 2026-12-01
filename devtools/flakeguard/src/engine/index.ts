@@ -7,12 +7,13 @@
  * ensureFixtureState() / restoreFixtureState()  fixture boot & reset
  *
  * Determinism: given the same store contents, every snapshot is identical —
- * scores, states, findings, ids and ordering. Wall-clock appears only in
- * meta.generatedAt, ingestedAt and quarantine timestamps.
+ * scores, states, findings, ids and ordering. Wall-clock appears in
+ * meta.generatedAt, ingestedAt and quarantine timestamps; the `demo` command
+ * pins `now` to DEMO_AS_OF_ISO so golden quarantine expiry (F003) is calendar-stable.
  */
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { DATA_DIR, FIXTURE_DIR, ROOT_DIR } from "./paths";
+import { DATA_DIR, DEMO_AS_OF_ISO, FIXTURE_DIR, ROOT_DIR, demoAsOfDate, demoAsOfMs } from "./paths";
 import { collectReportFiles, detectAndParse, toRunRecords } from "./ingest";
 import type { DetectedReport, ReportFormat } from "./ingest";
 import { parseCodeowners, ownerForFile } from "./owners";
@@ -46,7 +47,7 @@ import type {
   TestState,
 } from "./types";
 
-export { DATA_DIR, FIXTURE_DIR, ROOT_DIR };
+export { DATA_DIR, DEMO_AS_OF_ISO, FIXTURE_DIR, ROOT_DIR, demoAsOfDate, demoAsOfMs };
 
 // ── snapshot builder ─────────────────────────────────────────────────────────
 

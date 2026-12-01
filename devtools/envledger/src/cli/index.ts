@@ -76,13 +76,21 @@ Examples:
   $ envledger matrix fixtures/demo-app
   $ envledger codegen . --out src/env.schema.ts
   $ envledger dotenv . --out .env.example
+  $ envledger demo
 
 Exit codes:
-  0  clean / within gate
-  1  audit gate failed
+  0  clean / within gate / demo golden matched
+  1  audit gate failed / demo golden mismatch
   2  usage error
 `,
 );
+
+/** Golden outcome of fixtures/demo-app — must stay in sync with README + docs/DOCS.md. */
+const GOLDEN = {
+  findings: 12,
+  bySeverity: { critical: 4, high: 3, medium: 0, low: 2, info: 3 },
+  byCode: { E001: 3, E002: 2, E003: 3, E004: 1, E005: 3 },
+};
 
 program
   .command("scan")
@@ -193,6 +201,53 @@ program
       console.log(`.env.example written: ${outPath}`);
     } else {
       process.stdout.write(dotenv);
+    }
+  });
+
+program
+  .command("demo")
+  .description("scan fixtures/demo-app and verify golden finding counts (exit 1 on mismatch)")
+  .action(() => {
+    const FIXTURE_DIR = resolve(PACKAGE_ROOT, "fixtures", "demo-app");
+    const report = scan(FIXTURE_DIR);
+    for (const line of summaryLines(report)) console.log(line);
+    console.log("");
+    console.log("Findings");
+    console.log(findingsTable(report).join("\n"));
+    console.log("");
+    console.log("Golden verification (fixtures/demo-app):");
+    const byCode: Record<string, number> = {};
+    for (const f of report.findings) byCode[f.code] = (byCode[f.code] ?? 0) + 1;
+    const checks: Array<[string, boolean, string]> = [
+      ["findings", report.stats.total === GOLDEN.findings, `${report.stats.total} (expected ${GOLDEN.findings})`],
+      ...Object.entries(GOLDEN.bySeverity).map(
+        ([sev, n]) =>
+          [
+            `severity ${sev}`,
+            report.stats.bySeverity[sev as keyof typeof report.stats.bySeverity] === n,
+            `${report.stats.bySeverity[sev as keyof typeof report.stats.bySeverity]} (expected ${n})`,
+          ] as [string, boolean, string],
+      ),
+      ...Object.entries(GOLDEN.byCode).map(
+        ([code, n]) =>
+          [`rule ${code}`, (byCode[code] ?? 0) === n, `${byCode[code] ?? 0} (expected ${n})`] as [
+            string,
+            boolean,
+            string,
+          ],
+      ),
+    ];
+    let allOk = true;
+    for (const [name, ok, actual] of checks) {
+      allOk = allOk && ok;
+      console.log(`  ${ok ? "✓" : "✗"} ${name}: ${actual}`);
+    }
+    if (allOk) {
+      console.log("\n✓ golden outcome verified — README and docs match reality");
+      process.exitCode = 0;
+    } else {
+      console.log("\n✗ golden MISMATCH — update GOLDEN in src/cli/index.ts, README and docs");
+      process.exitCode = 1;
     }
   });
 

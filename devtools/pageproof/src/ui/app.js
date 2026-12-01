@@ -120,6 +120,21 @@
           `<span class="chip">${esc(e.name)} <span class="mode-badge ${esc(e.mode)}">${esc(e.mode)}</span></span>`,
       )
       .join(" ");
+    const endpointNames =
+      state.targetMode === "custom"
+        ? [{ name: "custom", mode: $("#ct-mode") ? $("#ct-mode").value : "offset" }]
+        : (target.endpoints || []).map((e) => ({ name: e.name, mode: e.mode }));
+    const endpoints = endpointNames
+      .map(
+        (e) => `
+        <label class="invariant-row">
+          <input type="checkbox" class="ep-check" value="${esc(e.name)}" checked>
+          <span class="inv-name">${esc(e.name)} <span class="mode-badge ${esc(e.mode)}">${esc(e.mode)}</span></span>
+          <span class="inv-desc">run the battery against this endpoint</span>
+        </label>`,
+      )
+      .join("");
+
     const invariants = state.invariants
       .map(
         (inv) => `
@@ -134,7 +149,11 @@
     panel.innerHTML = `
       ${customTargetFormHtml(target, running, fixture, chips)}
       <div class="card">
-        <h2>Invariants <span class="hint">checked invariants run against every endpoint</span></h2>
+        <h2>Endpoints <span class="hint">subset mirrors CLI --endpoint and POST /api/run endpoints</span></h2>
+        ${endpoints || '<div class="hint muted">No endpoints configured.</div>'}
+      </div>
+      <div class="card">
+        <h2>Invariants <span class="hint">checked invariants run against every selected endpoint</span></h2>
         ${invariants}
         <div style="margin-top:14px">
           <button class="btn primary" id="run-btn">▶ Run invariants</button>
@@ -223,8 +242,16 @@
   async function runInvariants() {
     if (state.running) return;
     const btn = $("#run-btn");
-    const checked = [...document.querySelectorAll(".inv-check:checked")].map((c) => c.value);
-    const body = checked.length ? { invariants: checked } : {};
+    const invChecked = [...document.querySelectorAll(".inv-check:checked")].map((c) => c.value);
+    const epChecked = [...document.querySelectorAll(".ep-check:checked")].map((c) => c.value);
+    const epTotal = document.querySelectorAll(".ep-check").length;
+    if (epTotal > 0 && epChecked.length === 0) {
+      showBanner();
+      return;
+    }
+    const body = {};
+    if (invChecked.length) body.invariants = invChecked;
+    if (epChecked.length > 0 && epChecked.length < epTotal) body.endpoints = epChecked;
     if (state.targetMode === "custom") {
       const config = buildCustomConfig();
       if (!config) return; // status already shown inline

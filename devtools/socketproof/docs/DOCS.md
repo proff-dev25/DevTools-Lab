@@ -63,8 +63,9 @@ engine (pure, deterministic)          surfaces (thin wrappers)
 - **Wire assumption:** text frames parseable as JSON. `{event, data, ackId?}` envelopes
   are *event frames*; anything else is bucketed as `raw`.
 - **Trace** = `{meta:{url, recordedAt, durationMs, frameCount, mode}, events:[{seq, tMs, dir, kind, event?, data?, ackId?, raw?}]}`, stored under `data/traces/`.
-- **Contract** = per-event inferred `SchemaNode` (leaf types, object keys, array items,
-  nullability merged across samples) + ack stats. It IS the editable spec.
+- **Contract** = per-event **shallow inferred** `SchemaNode` (leaf types, object keys, array
+  items, nullability merged across recorded samples — not a full JSON Schema compiler) + ack
+  stats. It IS the editable spec. Non-JSON text frames are bucketed as `raw`, not parsed.
 - **Determinism:** chaos profiles use a seeded PRNG (`--seed`, default 42); the demo
   conversation is scripted — `bun run demo` output is byte-stable.
 - **Fixture lifecycle:** demo targets spawn the bundled chat server in-process on an
@@ -82,7 +83,7 @@ engine (pure, deterministic)          surfaces (thin wrappers)
 ## CLI reference
 
 All commands accept `--url ws://host:port` or `--url demo` / `--demo` (bundled fixture).
-Exit codes: **0** clean / demo ran · **1** gate failed (findings or failed scenarios) · **2** usage error.
+Exit codes: **0** clean · **1** gate failed (findings, failed scenarios, or demo golden mismatch) · **2** usage error.
 
 | Command | Flags | What it does |
 |---|---|---|
@@ -96,7 +97,7 @@ Exit codes: **0** clean / demo ran · **1** gate failed (findings or failed scen
 | `golden show` | `--json` | print the current golden baseline — or `(no golden promoted yet)` |
 | `golden check` | `--url <ws\|demo>` XOR `--demo` (exactly one) · `--seconds 1-30` · `--json` | record a FRESH session (never persisted) and compare its contract to the baseline: missing events (G001), unexpected events (G002), schema drift (G003); exit 1 on drift |
 | `replay` | `<trace>` (required) · `--out <file>` | generate a standalone Node (CommonJS) replay script for every OUT frame (gaps capped at 500ms); prints to stdout, or writes `--out` + byte count |
-| `demo` | — | record → infer → scenario → chaos against the fixture, verify the golden outcome (always exit 0) |
+| `demo` | — | record → infer → scenario → chaos against the fixture; golden-checks **SF001 + SC004** (and frame/contract counts); exit 1 on mismatch | 0, 1 |
 
 ### Scenario spec format (JSON)
 
@@ -212,10 +213,20 @@ Both surfaces call the same engine modules — the UI is a viewer, never a secon
 | G002 | medium | fresh session emitted an event the golden contract never saw | fold it into the spec + re-promote, or stop emitting it |
 | G003 | high | a shared event's payload shape drifted from the golden contract | align the payload — or version the protocol and re-promote deliberately |
 
-Golden demo outcome (bundled fixture, verified by `demo`): **33 frames (9 out / 22 in /
-2 info)** · **5 contract events** · scenario `reconnect-backlog` **fails with 1 finding**
-(SF001 backlog gap — catching it is the point) · **1 × SC004** double-apply · coherence
-probe **ok**.
+Golden demo outcome (bundled fixture, verified by `demo`, **exit 1 on mismatch**): **33 frames
+(9 out / 22 in / 2 info)** · **5 contract events** · scenario `reconnect-backlog` **fails with
+1 finding** (SF001 backlog gap — catching it is the point) · **1 × SC004** double-apply ·
+coherence probe **ok**. The demo always proves **SF001 + SC004**; other catalog codes need
+their own `check` / `chaos` / `scenarios` invocations.
+
+## Limitations (honest)
+
+- Wire format is **JSON text frames** only; binary / non-JSON frames are ignored.
+- Inferred contracts are a **shallow** type merge (not full JSON Schema / OpenAPI).
+- Requires a **reachable WebSocket** target (or the bundled in-process fixture).
+- `npm run demo` golden-proves **SF001 + SC004**; other catalog codes need explicit
+  `check` / `chaos` / `scenarios` runs.
+- Traces under `data/` are runtime artifacts — gitignored; do not commit them.
 
 ## How it helps developers
 

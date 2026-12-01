@@ -359,19 +359,21 @@ program
 // ── demo ─────────────────────────────────────────────────────────────────────
 program
   .command("demo")
-  .description("record → infer → scenario → chaos against the bundled fixture, verify the golden outcome, always exit 0")
+  .description("record → infer → scenario → chaos against the bundled fixture, verify the golden outcome (exit 1 on mismatch)")
   .action(async () => {
+    let ok = false;
     try {
-      await demo();
+      ok = await demo();
+      process.exitCode = ok ? 0 : 1;
     } catch (err) {
       console.error(`⚠ demo could not run: ${err instanceof Error ? err.message : String(err)}`);
-      process.exitCode = 0; // the demo is a smoke test, not a gate — always exit 0
+      process.exitCode = 1;
     } finally {
       await closeFixture();
     }
   });
 
-async function demo(): Promise<void> {
+async function demo(): Promise<boolean> {
   console.log("SocketProof demo — record → infer → scenario → chaos against the bundled chat fixture\n");
 
   // [1] fixture
@@ -443,7 +445,7 @@ async function demo(): Promise<void> {
   );
 
   await closeFixture();
-  process.exitCode = 0; // the demo always exits 0
+  return allOk;
 }
 
 async function main(): Promise<void> {

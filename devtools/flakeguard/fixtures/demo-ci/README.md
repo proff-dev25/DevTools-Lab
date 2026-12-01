@@ -23,7 +23,7 @@ every file is static, so every ingest produces byte-identical results.
 | `tests/e2e/login-flow.spec.ts › session persists across reload` | e2e | passes 11 runs, **skipped** on day 12 | — (stable contrast; demonstrates skipped handling) |
 
 `quarantine.seed.json` ships two manual ledger entries: one for the chaos test that
-**expired 2026-01-03** (deterministically in the past → **F003** fires and the CI gate fails) and
+**expired 2026-01-03** (expired relative to frozen demo clock `2026-02-01` → **F003** fires) and
 one for the users test **pinned to 2099-12-31** (stays active forever, so the demo never drifts).
 
 `CODEOWNERS` maps checkout → `@payments`, auth/search → `@web`, `tests/api/` + `tests/e2e/` →

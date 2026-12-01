@@ -83,8 +83,8 @@ Examples:
   $ flagscope demo
 
 Exit codes:
-  0  clean / within gate
-  1  audit gate failed
+  0  clean / within gate / demo golden matched
+  1  audit gate failed / demo golden mismatch
   2  usage error
 `,
 );
@@ -226,7 +226,7 @@ program
 
 program
   .command("demo")
-  .description("scan the bundled demo fixture and verify the golden finding counts (always exits 0)")
+  .description("scan the bundled demo fixture and verify the golden finding counts (exit 1 on mismatch)")
   .action(() => {
     const report = scan(resolveScanDir("fixtures/demo-app"));
     for (const line of summaryLines(report)) console.log(line);
@@ -255,10 +255,10 @@ program
           flags: report.flags.length,
           bySeverity: report.stats.bySeverity,
           byCode: report.stats.byCode,
-        })} (demo always exits 0)`,
+        })}`,
       );
     }
-    process.exitCode = 0;
+    process.exitCode = ok ? 0 : 1;
   });
 
 async function main(): Promise<void> {

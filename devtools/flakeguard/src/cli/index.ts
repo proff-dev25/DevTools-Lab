@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import {
   DATA_DIR,
   FIXTURE_DIR,
+  demoAsOfDate,
+  demoAsOfMs,
   applyQuarantine,
   buildCurrentSnapshot,
   buildSnapshot,
@@ -133,8 +135,8 @@ Examples:
   $ flakeguard demo                                # ingest the bundled fixture, verify golden counts
 
 Exit codes:
-  0  ok / within gate / demo ran
-  1  gate failed (score or expired quarantine)
+  0  ok / within gate / demo golden passed
+  1  gate failed (score or expired quarantine) / demo golden mismatch
   2  usage error (bad path, bad policy value, unknown owner)
 `,
 );
@@ -506,9 +508,11 @@ program
 
 program
   .command("demo")
-  .description("ingest the bundled fixture into an isolated temp store, verify the golden counts, always exit 0")
+  .description("ingest the bundled fixture into an isolated temp store, verify golden counts (exit 1 on mismatch)")
   .action(() => {
     const tmp = mkdtempSync(join(tmpdir(), "flakeguard-demo-"));
+    const demoNow = demoAsOfDate();
+    const demoNowMs = demoAsOfMs();
     try {
       ingestPaths(tmp, [join(FIXTURE_DIR, "runs")], { autoQuarantine: false });
       // Seed the fixture's CODEOWNERS + quarantine ledger, then apply the policy.
@@ -516,10 +520,10 @@ program
       const seed = JSON.parse(readFileSync(join(FIXTURE_DIR, "quarantine.seed.json"), "utf8")) as { entries?: QuarantineEntry[] };
       saveQuarantine(tmp, seed.entries ?? []);
       const { runs, policy, ledger, codeownersText } = loadAll(tmp);
-      const first = buildSnapshot({ runs, policy, ledger, codeownersText, now: new Date() });
-      const { ledger: next, applied } = applyQuarantine(first, ledger, new Date());
+      const first = buildSnapshot({ runs, policy, ledger, codeownersText, now: demoNow });
+      const { ledger: next, applied } = applyQuarantine(first, ledger, demoNow);
       saveQuarantine(tmp, next);
-      const snapshot = buildCurrentSnapshot(tmp, new Date());
+      const snapshot = buildCurrentSnapshot(tmp, demoNow);
       const finalLedger = loadQuarantine(tmp);
 
       console.log(`${paintBold("FlakeGuard")} v${VERSION} — demo (isolated temp store: ${tmp})`);
@@ -537,10 +541,9 @@ program
       for (const t of applied) console.log(`  ✓ ${t.testKey} (score ${t.score})`);
       console.log("");
       console.log("Quarantine board");
-      console.log(quarantineTable(finalLedger, Date.now()).join("\n"));
+      console.log(quarantineTable(finalLedger, demoNowMs).join("\n"));
 
-      const nowMs = Date.now();
-      const expiredCount = finalLedger.filter((e) => isExpiredEntry(e, nowMs)).length;
+      const expiredCount = finalLedger.filter((e) => isExpiredEntry(e, demoNowMs)).length;
       console.log("");
       console.log("Golden verification (fixtures/demo-ci):");
       const checks: Array<[string, boolean, string]> = [
@@ -575,10 +578,10 @@ program
           ? "\n✓ golden outcome verified — README and docs match reality"
           : "\n✗ golden MISMATCH — update GOLDEN in src/cli/index.ts, README and docs",
       );
-      // exit 0 always — the demo is a human smoke test, not a gate
+      if (!allOk) process.exitCode = 1;
     } catch (err) {
       console.error(`demo fixture failed: ${err instanceof Error ? err.message : String(err)}`);
-      // fall through — exit 0 even on failure
+      process.exitCode = 1;
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

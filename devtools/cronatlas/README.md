@@ -32,7 +32,7 @@ bun run cli -- explain '*/15 * * * *'           # humanize one expression + next
 bun run cli -- audit fixtures/demo-app          # exit 1 — gate works
 bun run cli -- baseline fixtures/demo-app --out /tmp/ca.json
 bun run cli -- audit fixtures/demo-app --baseline /tmp/ca.json   # exit 0 — within baseline
-bun run demo                                    # scan + verify the golden counts
+bun run demo                                    # golden gate — exit 1 on mismatch
 PORT=3105 bun src/server/index.ts               # web UI → http://localhost:3105
 ```
 
@@ -56,7 +56,7 @@ PORT=3105 bun src/server/index.ts               # web UI → http://localhost:31
 | `audit [dir]` | `--max-severity <level>` (default high), `--baseline <file>` | 0 / 1 / 2 |
 | `baseline [dir]` | `--out <file>` (default `.cronatlas-baseline.json`) | 0 / 2 |
 | `codegen [dir]` | `--out <file>` | 0 / 2 |
-| `demo` | — | 0 |
+| `demo` | — | 0 / 1 |
 
 ## Analyze any project
 
@@ -91,7 +91,8 @@ The web UI's Schedules tab has an **Analyze any project** card: type any project
 ## Design notes
 
 - **Deterministic** — same input directory ⇒ identical schedules, findings, ids and ordering (sorted everywhere).
-- **No cron library** — 5-field validation, humanization and UTC next-run math are implemented by hand; no dependencies beyond express + commander.
+- **Hand-rolled cron** — 5-field validation, humanization and UTC next-run math are implemented in-house (no cron library); **C003** (heavy-job hint/path regex) and **C004** (hour-2 DST window) are heuristics, not proofs.
+- **`npm run demo`** rescans `fixtures/demo-app` and exits **1** if the golden **13 schedules · 5 findings** drift.
 - **No build step** — TypeScript runs via tsx; the UI is vanilla HTML/CSS/JS; docs render with a tiny dependency-free Markdown engine.
 - **cwd-independent** — every tool-owned path anchors to `import.meta.url`; the CLI behaves identically from any working directory.
 - **Read-only** — CronAtlas never executes anything it scans.

@@ -303,7 +303,8 @@ main {
   margin: 12px 0 4px;
 }
 
-.probe-form input {
+.probe-form input,
+.probe-form select {
   flex: 1;
   min-width: 240px;
   background: var(--panel2);
@@ -316,7 +317,10 @@ main {
   outline: none;
 }
 
-.probe-form input:focus { border-color: var(--accent); }
+.probe-form select { cursor: pointer; }
+
+.probe-form input:focus,
+.probe-form select:focus { border-color: var(--accent); }
 
 .btn {
   appearance: none;

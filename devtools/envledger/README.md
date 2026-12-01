@@ -25,7 +25,8 @@ EnvLedger makes the whole contract visible and testable.
 
 ```bash
 bun install
-bun run cli -- scan fixtures/demo-app --json    # 12 findings: 4 critical / 3 high / 2 low / 3 info
+npm run demo                                   # golden gate: 12 findings (4c/3h/0m/2l/3i) — exit 1 on mismatch
+npm run cli -- scan fixtures/demo-app --json   # same fixture, JSON report
 bun run cli -- matrix fixtures/demo-app         # ASCII ✓/· drift matrix
 bun run cli -- audit fixtures/demo-app          # exit 1 — gate works
 bun run cli -- baseline fixtures/demo-app --out /tmp/el.json

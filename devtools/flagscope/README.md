@@ -31,6 +31,7 @@ bun run cli -- matrix fixtures/demo-app         # ASCII ✓/· lifecycle matrix
 bun run cli -- audit fixtures/demo-app          # exit 1 — gate works
 bun run cli -- baseline fixtures/demo-app --out /tmp/fs.json
 bun run cli -- audit fixtures/demo-app --baseline /tmp/fs.json   # exit 0 — within baseline
+bun run demo                                    # golden gate — exit 1 on mismatch
 PORT=3106 bun src/server/index.ts               # web UI → http://localhost:3106
 ```
 
@@ -54,6 +55,7 @@ PORT=3106 bun src/server/index.ts               # web UI → http://localhost:31
 | `score [dir]` | `--json` | 0 / 2 |
 | `cleanup [dir]` | `--out <file>` | 0 / 2 |
 | `codegen [dir]` | `--out <file>` | 0 / 2 |
+| `demo` | — | 0 / 1 |
 
 ## Analyze any project
 
@@ -88,6 +90,8 @@ The web UI's Matrix tab has an **Analyze any project** card: type any project fo
 ## Design notes
 
 - **Deterministic** — same input directory ⇒ identical flags, findings, ids and ordering (sorted everywhere).
+- **Regex scanners** — usage and declaration extraction are pattern-based, not AST; **F005** (zombie name) can false-positive on innocuous flag names that match `temp`/`old`/`test`/year patterns.
+- **`npm run demo`** rescans `fixtures/demo-app` and exits **1** if the golden **6 findings · 8 flags** drift.
 - **No build step** — TypeScript runs via tsx; the UI is vanilla HTML/CSS/JS; docs render with a tiny dependency-free Markdown engine.
 - **cwd-independent** — every tool-owned path anchors to `import.meta.url`; the CLI behaves identically from any working directory.
 - **Provider-free** — audits the repo itself (code + declarations); LaunchDarkly/Unleash adapters are on the roadmap.

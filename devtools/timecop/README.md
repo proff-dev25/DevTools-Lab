@@ -32,7 +32,7 @@ bun run cli -- rules                    # the T001–T008 catalog
 bun run cli -- audit fixtures/demo-app  # exit 1 — gate works
 bun run cli -- baseline fixtures/demo-app --out /tmp/tc.json
 bun run cli -- audit fixtures/demo-app --baseline /tmp/tc.json   # exit 0 — within baseline
-bun run demo                            # scan + verify the golden counts
+bun run demo                            # golden gate — exit 1 on mismatch
 PORT=3108 bun src/server/index.ts       # web UI → http://localhost:3108
 ```
 
@@ -58,7 +58,7 @@ PORT=3108 bun src/server/index.ts       # web UI → http://localhost:3108
 | `codegen [dir]` | `--out <file>` | 0 / 2 |
 | `zones [dir]` | `--json` | 0 / 2 |
 | `migration [dir]` | `--out <file>`, `--json` | 0 / 2 |
-| `demo` | — | 0 |
+| `demo` | — | 0 / 1 |
 
 ## Analyze any project
 
@@ -89,10 +89,11 @@ The web UI's Overview has an **Analyze any project** card: type any project fold
 
 ## Design notes
 
-- **Deterministic** — same input directory ⇒ identical surfaces, findings, ids and ordering (sorted everywhere).
+- **Deterministic** — same input directory ⇒ identical surfaces, findings, ids and ordering (sorted everywhere), within the regex scanner's documented limits.
+- **Regex heuristics** — literal-only date strings (T001), same-line boundary/offset checks (T003/T005), shape-only tz validation (T006/T007); not an AST pass. See [`docs/DOCS.md`](docs/DOCS.md) § Limitations.
 - **No build step** — TypeScript runs via tsx; the UI is vanilla HTML/CSS/JS; docs render with a tiny dependency-free Markdown engine.
 - **cwd-independent** — every tool-owned path anchors to `import.meta.url`; the CLI behaves identically from any working directory.
-- **Golden-verified** — the bundled fixture must always produce exactly 11 findings (0c / 3h / 4m / 1l / 3i); `timecop demo` proves it and always exits 0.
+- **Golden-verified** — the bundled fixture must always produce exactly 11 findings (0c / 3h / 4m / 1l / 3i); `timecop demo` proves it (exit 1 on mismatch).
 
 ## Learn more
 

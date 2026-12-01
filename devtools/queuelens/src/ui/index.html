@@ -17,6 +17,7 @@
     <nav class="tabs" role="tablist" aria-label="QueueLens views">
       <button class="tab active" data-tab="topology" role="tab" aria-selected="true">Topology</button>
       <button class="tab" data-tab="findings" role="tab" aria-selected="false">Findings</button>
+      <button class="tab" data-tab="explain" role="tab" aria-selected="false">Explain</button>
       <button class="tab" data-tab="probe" role="tab" aria-selected="false">Probe</button>
       <button class="tab" data-tab="docs" role="tab" aria-selected="false">Docs</button>
     </nav>
@@ -74,6 +75,26 @@
         <div class="chips" id="sev-chips"></div>
         <div id="findings-list" class="findings-list"></div>
       </div>
+    </section>
+
+    <!-- ================= Explain ================= -->
+    <section id="view-explain" class="view">
+      <div class="card">
+        <h2>Explain a queue</h2>
+        <p class="hint">Same deep-dive as <code>queuelens explain &lt;name&gt;</code> — publishers, consumers, repeatables, and related findings for one queue or exchange in the current report.</p>
+        <form id="explain-form" class="probe-form">
+          <select id="explain-queue" aria-label="Queue or exchange to explain">
+            <option value="">— pick a queue —</option>
+          </select>
+          <button class="btn" type="submit" id="explain-btn">Explain</button>
+        </form>
+        <div id="explain-status" class="hint" role="status"></div>
+      </div>
+      <div id="explain-loading" class="hidden">
+        <div class="skeleton" style="width: 200px"></div>
+        <div class="skeleton skeleton-tall"></div>
+      </div>
+      <div id="explain-body" class="hidden"></div>
     </section>
 
     <!-- ================= Probe ================= -->

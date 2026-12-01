@@ -384,15 +384,15 @@ program
 
 program
   .command("demo")
-  .description("plan → dry-run → crash-sim run → resume → verify → explode-demo, verifying the golden numbers (always exits 0)")
+  .description("plan → dry-run → crash-sim run → resume → verify → explode-demo, verifying the golden numbers (exit 1 on mismatch)")
   .action(async () => {
     try {
-      await runDemo();
+      const ok = await runDemo();
+      process.exitCode = ok ? 0 : 1;
     } catch (err) {
       console.error(`demo fixture missing or unreadable: ${err instanceof Error ? err.message : String(err)}`);
-      return; // exit 0 — always
+      process.exitCode = 1;
     }
-    // exit 0 always — the demo is a human smoke test, not a gate
   });
 
 /** Deterministic demo log — never print runIds or wall-clock timestamps. */
@@ -401,7 +401,7 @@ function demoLog(line: string): void {
   console.log(`  ${line}`);
 }
 
-async function runDemo(): Promise<void> {
+async function runDemo(): Promise<boolean> {
   const DEF = "fixtures/demo-dataset/backfills";
   console.log("BackfillKit demo — plan → dry-run → crash-sim → resume → verify → explode-demo");
   console.log("(writes only under data/ — the demo workspace is reset first)");
@@ -532,7 +532,7 @@ async function runDemo(): Promise<void> {
     console.log(`  ${ok ? "✓" : "✗"} ${name}: ${actual}`);
   }
   console.log(allOk ? "\n✓ golden outcome verified — README and docs match reality" : "\n✗ golden MISMATCH — update GOLDEN in src/cli/index.ts, README and docs");
-  // exit 0 always — the demo is a human smoke test, not a gate
+  return allOk;
 }
 
 async function main(): Promise<void> {

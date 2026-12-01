@@ -1,7 +1,7 @@
 # FlakeGuard
 
 > **"Flaky tests are silent CI arson. Track the arsonist."**
-> Ingest CI test reports, statistically score every test for flakiness, auto-quarantine
+> Ingest CI test reports, assign weighted heuristic flakiness scores (0–100), auto-quarantine
 > chronic flakes under an editable policy, route flake debt to owners via CODEOWNERS,
 > and gate CI when quarantines expire.
 
@@ -12,7 +12,7 @@ parity), planted-bug fixtures as the test suite.
 
 ```bash
 bun install
-bun run demo          # golden verification against the bundled fixture (always exit 0)
+bun run demo          # golden verification against the bundled fixture (exit 1 on mismatch)
 bun run dev           # workspace UI + HTTP API on http://localhost:3109
 bun run cli -- ingest fixtures/demo-ci/runs
 bun run cli -- score
@@ -23,15 +23,15 @@ bun run cli -- trends                          # weekly flake trend + regression
 bun run typecheck
 ```
 
-Exit codes: `0` ok · `1` gate failed · `2` usage error.
+Exit codes: `0` ok · `1` gate failed or demo golden mismatch · `2` usage error.
 
 ## What it does
 
 1. **Ingest** — CI reports in three formats (auto-detected per file): canonical FlakeGuard
    JSON, JUnit XML (works with Vitest/Jest/Playwright `--reporter=junit`), Jest/Vitest
    `--json`. Deduped by runId, stored append-only (`data/runs.jsonl`).
-2. **Score** — time-decayed statistical score (half-life 14 days) from flip rate,
-   failure rate and retry rate → `stable / flaky / failing / quarantined`.
+2. **Score** — time-decayed weighted heuristic (half-life 14 days): flip rate,
+   failure rate and retry rate combined at `0.5 / 0.3 / 0.2` → `stable / flaky / failing / quarantined`.
 3. **Quarantine** — policy-driven auto-quarantine with expiry dates and an active/expired
    board (`data/quarantine.json`).
 4. **Own** — CODEOWNERS routing → per-owner flake reports; unmapped files are flagged.

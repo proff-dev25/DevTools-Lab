@@ -123,8 +123,8 @@ Examples:
   $ cronatlas demo
 
 Exit codes:
-  0  clean / within gate / demo ran
-  1  audit gate failed
+  0  clean / within gate / demo golden matched
+  1  audit gate failed / demo golden mismatch
   2  usage error (bad dir, bad expression, bad baseline)
 `,
 );
@@ -268,14 +268,15 @@ program
 
 program
   .command("demo")
-  .description("scan the bundled fixture, verify the golden counts, always exit 0")
+  .description("scan the bundled fixture and verify the golden counts (exit 1 on mismatch)")
   .action(() => {
     let report: CronAtlasReport;
     try {
       report = scan(FIXTURE_DIR);
     } catch (err) {
       console.error(`demo fixture missing or unreadable: ${err instanceof Error ? err.message : String(err)}`);
-      return; // exit 0 — always
+      process.exitCode = 1;
+      return;
     }
     printScan(report);
     console.log("");
@@ -302,7 +303,7 @@ program
       console.log(`  ${ok ? "✓" : "✗"} ${name}: ${actual}`);
     }
     console.log(allOk ? "\n✓ golden outcome verified — README and docs match reality" : "\n✗ golden MISMATCH — update GOLDEN in src/cli/index.ts, README and docs");
-    // exit 0 always — the demo is a human smoke test, not a gate
+    process.exitCode = allOk ? 0 : 1;
   });
 
 async function main(): Promise<void> {

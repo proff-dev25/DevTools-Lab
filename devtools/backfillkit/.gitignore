@@ -1,0 +1,5 @@
+# Runtime artifacts from dry-run / run / demo (shards, ledgers, checkpoints)
+/data/
+node_modules/
+*.log
+.DS_Store

@@ -1,5 +1,5 @@
 {
-  "comment": "Seeded quarantine ledger for the demo fixture. The first entry expired on 2026-01-03 (deterministically in the past, so F003 always fires); the second is pinned to 2099 so it stays active forever and the demo never drifts.",
+  "comment": "Seeded quarantine ledger for the demo fixture. Expiry is judged against the frozen demo clock (DEMO_AS_OF 2026-02-01 in src/engine/paths.ts): the first entry (expires 2026-01-03) is expired → F003; the second is pinned to 2099 and stays active.",
   "entries": [
     {
       "testKey": "tests/experiments/chaos.spec.ts › kills a pod gracefully",

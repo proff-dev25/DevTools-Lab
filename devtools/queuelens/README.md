@@ -7,9 +7,11 @@
 
 **Your queues are load-bearing infrastructure. Audit them like it.**
 
-QueueLens is a static queue topology auditor for TypeScript/JavaScript codebases using **BullMQ** (Redis) or **RabbitMQ** (amqplib). Instead of waiting for production to page you, QueueLens reads your code, reconstructs the publish ⇄ consume topology graph, and flags **topology rot** — black-hole publishers, orphan consumers, missing failure handlers, unbounded retries, missing DLQ strategy, non-idempotent processors and overlapping cron schedules.
+QueueLens is a **static** queue topology auditor for TypeScript/JavaScript codebases using **BullMQ** (Redis) or **RabbitMQ** (amqplib). It reads your source, reconstructs the publish ⇄ consume topology graph, and flags **topology rot** — black-hole publishers, orphan consumers, missing failure handlers, unbounded retries, missing DLQ strategy, non-idempotent processors, overlapping cron schedules, and duplicate queue declarations.
 
-No Redis required. No agent. No instrumentation. Just scan.
+An **optional Redis probe** (`queuelens probe` / Probe tab) reads BullMQ waiting/active/completed/failed **depth counters** when Redis is reachable. That is not full runtime observability: QueueLens does **not** inspect live job payloads, detect poison messages, or trace failing handlers in production — only what your code declares, plus those optional depth counts.
+
+No Redis required for scanning. No agent. No instrumentation. Just scan.
 
 ## 30-second quickstart
 
@@ -37,7 +39,20 @@ The bundled demo (`fixtures/demo-worker`) yields the golden **11 findings**:
 | Q006 idempotency-verify ×2 (reports, billing) | info | mutating processor, no `job.id` |
 | Q007 overlapping repeatables ×1 (maintenance pulse+heartbeat) | low | same queue, identical cron pattern |
 
+Rule **Q008** (duplicate `new Queue(...)` declarations, low) is implemented but not triggered by this fixture — each demo queue is declared once.
+
 Totals: **high 4 · medium 4 · low 1 · info 2**. Two documented rule refinements (see `docs/DOCS.md`): repeatable-only queues are exempt from Q001 (Q007 covers them), and orphan/failure-aware workers are exempt from Q003/Q006 (Q002 covers the former).
+
+| Code | Severity | Trigger (summary) |
+| --- | --- | --- |
+| Q001 | high | Publishes with no consumer/binding (black hole). |
+| Q002 | medium | Consumer with no publisher (orphan). |
+| Q003 | high | BullMQ worker without `.on('failed')`/`.on('error')` nearby. |
+| Q004 | medium | `retries: Infinity` or `retries >= 1000`. |
+| Q005 | medium | No `*failed*`/`*dlq*`/`*dead*` queue/exchange name in repo. |
+| Q006 | info | Mutating processor without `job.id` reference. |
+| Q007 | low | Two repeatables on one queue share the same cron pattern. |
+| Q008 | low | Same BullMQ queue name declared via `new Queue(...)` in multiple files. |
 
 ## CLI
 
@@ -54,7 +69,7 @@ Exit codes: `0` ok · `1` findings/violations/unknown queue · `2` bad directory
 
 ## Web UI
 
-`PORT=3103 bun src/server/index.ts` → http://localhost:3103 — a vanilla SPA (Topology / Findings / Probe / Docs tabs) with full CLI ⇄ UI parity: SVG topology graph with problem-edge highlighting, severity-filtered finding cards, live probe, rendered docs. JSON API under `/api/*` (`/api/health`, `/api/report`, `POST /api/scan`, `/api/scan/reset`, `/api/history`, `/api/export`, `/api/graph`, `/api/explain/:queue`, `POST /api/probe`, `/api/docs`). No CDNs, no build step.
+`PORT=3103 bun src/server/index.ts` → http://localhost:3103 — a vanilla SPA (Topology / Findings / Explain / Probe / Docs tabs) with CLI ⇄ UI parity: SVG topology graph with problem-edge highlighting, severity-filtered finding cards, per-queue explain (same data as `queuelens explain`), optional live depth probe, rendered docs. JSON API under `/api/*` (`/api/health`, `/api/report`, `POST /api/scan`, `/api/scan/reset`, `/api/history`, `/api/export`, `/api/graph`, `/api/explain/:queue`, `POST /api/probe`, `/api/docs`). No CDNs, no build step.
 
 ## Scan any project
 
@@ -63,15 +78,16 @@ The Topology tab's **Scan a project** card: type any project folder path on this
 - API: `POST /api/scan {"path": "/path/to/project"}` · `POST /api/scan/reset`
 - CLI parity: `queuelens scan /path/to/project` produces the same topology + findings
 
-## Pro features
+## UI extras
 
-- **New rule Q008** — duplicate queue declaration across locations (low): `Q008:<queue>`
 - **Scan history** — the last 8 scans with one-click reopen (`GET /api/history`)
 - **Report export** — `⬇ JSON` / `⬇ MD` GitHub-ready downloads (`GET /api/export?format=json|md`)
 
 ## Limitations
 
-QueueLens uses regex heuristics, not a type checker: dynamic queue names, aliased imports and queue factories are invisible to it; failure-handler detection uses a 2000-char window. See `docs/DOCS.md` for the full honest list.
+Static analysis only: regex heuristics, not a type checker — dynamic queue names, aliased imports and queue factories are invisible; failure-handler detection uses a 2000-char window. The optional probe reports queue **depth counters**, not poison-job or per-job failure diagnosis. See `docs/DOCS.md` for the full honest list.
+
+`npm run demo` rescans `fixtures/demo-worker` and exits **1** if the golden **11** findings drift.
 
 ## License
 

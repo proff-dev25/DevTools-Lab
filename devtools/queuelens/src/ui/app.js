@@ -20,7 +20,7 @@
   var SEV_ORDER = ['critical', 'high', 'medium', 'low', 'info'];
 
   /* ---------- state ---------- */
-  var cache = { report: null, docs: null, loaded: { topology: false, findings: false, probe: true, docs: false } };
+  var cache = { report: null, docs: null, loaded: { topology: false, findings: false, explain: false, probe: true, docs: false } };
   var findingsFilter = 'all';
 
   /* ---------- helpers ---------- */
@@ -43,8 +43,8 @@
   function hideBanner() { $('error-banner').classList.add('hidden'); }
 
   /* ---------- tabs ---------- */
-  var TABS = ['topology', 'findings', 'probe', 'docs'];
-  var LOADERS = { topology: loadTopology, findings: loadFindings, probe: null, docs: loadDocs };
+  var TABS = ['topology', 'findings', 'explain', 'probe', 'docs'];
+  var LOADERS = { topology: loadTopology, findings: loadFindings, explain: loadExplain, probe: null, docs: loadDocs };
 
   function activate(tab) {
     TABS.forEach(function (t) {
@@ -69,6 +69,7 @@
   function loadTopology() {
     api('/api/report').then(function (report) {
       cache.report = report;
+      syncExplainSelect(report);
       hideBanner();
       renderStats(report);
       renderGraph(report);
@@ -418,6 +419,122 @@
     });
   }
 
+  /* ================= EXPLAIN ================= */
+
+  function queueNamesFromReport(r) {
+    return r.nodes
+      .filter(function (n) { return n.kind === 'queue' || n.kind === 'exchange'; })
+      .map(function (n) { return n.name; })
+      .sort(function (a, b) { return a < b ? -1 : a > b ? 1 : 0; });
+  }
+
+  function syncExplainSelect(r) {
+    var sel = $('explain-queue');
+    if (!sel || !r) return;
+    var prev = sel.value;
+    var names = queueNamesFromReport(r);
+    sel.innerHTML = '';
+    sel.appendChild(el('option', { value: '' }, '— pick a queue —'));
+    names.forEach(function (name) {
+      sel.appendChild(el('option', { value: name }, name));
+    });
+    if (prev && names.indexOf(prev) >= 0) sel.value = prev;
+  }
+
+  function renderExplainResult(result) {
+    var parts = [];
+    var declared = result.declaredAt
+      ? '<div class="mono-list">' + monoLine(esc(result.declaredAt.file) + ':' + result.declaredAt.line) + '</div>'
+      : '<div class="mono-list dim">not declared in scan (exchange-only or inferred)</div>';
+    parts.push(section('Declared at', declared));
+    parts.push(section('Publishers',
+      result.publishers.length
+        ? '<div class="mono-list">' + result.publishers.map(function (p) {
+            var opt = p.options && Object.keys(p.options).length ? ' <span class="dim">' + esc(JSON.stringify(p.options)) + '</span>' : '';
+            return monoLine(esc(p.file) + ':' + p.line + ' ' + esc(p.jobName || '—') + opt);
+          }).join('') + '</div>'
+        : '<div class="mono-list dim">none</div>'));
+    parts.push(section('Consumers',
+      result.consumers.length
+        ? '<div class="mono-list">' + result.consumers.map(function (w) {
+            return monoLine('worker ' + esc(w.worker) + ' <span class="dim">' + esc(w.file) + ':' + w.line + '</span>');
+          }).join('') + '</div>'
+        : '<div class="mono-list dim">none</div>'));
+    parts.push(section('Repeatables',
+      result.repeatables.length
+        ? '<div class="mono-list">' + result.repeatables.map(function (x) {
+            return monoLine(esc(x.jobName) + ' <span class="dim">"' + esc(x.pattern) + '" ' + esc(x.file) + ':' + x.line + '</span>');
+          }).join('') + '</div>'
+        : '<div class="mono-list dim">none</div>'));
+    parts.push(section('Related findings',
+      result.findings.length
+        ? '<div class="mono-list">' + result.findings.map(function (f) {
+            return monoLine('<span style="color:' + (SEV_COLOR[f.severity] || C.muted) + '">' + esc(f.id) + '</span> ' + esc(f.title));
+          }).join('') + '</div>'
+        : '<div class="mono-list" style="color:' + C.pass + '">✓ none</div>'));
+
+    var box = $('explain-body');
+    box.innerHTML =
+      '<div class="card"><div class="card-head"><h2>' + esc(result.queue) +
+      ' <span class="dim">' + esc(result.kind) + '</span></h2></div>' +
+      '<div class="detail-grid">' + parts.join('') + '</div></div>';
+    box.classList.remove('hidden');
+  }
+
+  function fetchExplain(name) {
+    $('explain-loading').classList.remove('hidden');
+    $('explain-body').classList.add('hidden');
+    $('explain-status').textContent = 'loading…';
+    return api('/api/explain/' + encodeURIComponent(name)).then(function (result) {
+      hideBanner();
+      renderExplainResult(result);
+      $('explain-loading').classList.add('hidden');
+      $('explain-status').textContent = '✓ explained "' + result.queue + '"';
+    }).catch(function (err) {
+      $('explain-loading').classList.add('hidden');
+      $('explain-body').classList.add('hidden');
+      var msg = err && err.message ? err.message : String(err);
+      $('explain-status').textContent = '✗ ' + msg;
+      if (msg.indexOf('404') >= 0) {
+        $('explain-status').textContent = '✗ unknown queue — pick a name from the current scan';
+      }
+    });
+  }
+
+  function loadExplain() {
+    var p = cache.report ? Promise.resolve(cache.report) : api('/api/report');
+    p.then(function (report) {
+      cache.report = report;
+      syncExplainSelect(report);
+      hideBanner();
+      var name = $('explain-queue').value;
+      if (name) fetchExplain(name);
+      else $('explain-status').textContent = '';
+    }).catch(function () {
+      showBanner('⚠ API unreachable — is the QueueLens server running?');
+    });
+  }
+
+  $('explain-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var name = $('explain-queue').value.trim();
+    if (!name) {
+      $('explain-status').textContent = 'pick a queue from the list first';
+      return;
+    }
+    fetchExplain(name);
+  });
+
+  $('explain-queue').addEventListener('change', function () {
+    var name = $('explain-queue').value.trim();
+    if (name) fetchExplain(name);
+    else {
+      $('explain-body').classList.add('hidden');
+      $('explain-body').innerHTML = '';
+      $('explain-status').textContent = '';
+    }
+  });
+
   /* ================= PROBE ================= */
 
   $('probe-form').addEventListener('submit', function (ev) {
@@ -468,8 +585,10 @@
   /* ---------- scan any project ---------- */
   function applyScannedReport(report) {
     cache.report = report;
+    syncExplainSelect(report);
     // topology re-renders from the fresh report; findings must reload from /api/report
     cache.loaded.findings = false;
+    cache.loaded.explain = false;
     cache.loaded.topology = true;
     hideBanner();
     renderStats(report);

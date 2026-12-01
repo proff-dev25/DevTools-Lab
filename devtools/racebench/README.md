@@ -40,19 +40,30 @@ bun run cli -- scenarios demo               # list scenarios + invariants
 
 ## Expected demo outcome (golden)
 
-The bundled fixture (`fixtures/demo-races/server.ts`, port 3113) plants two
-race bugs next to two correct implementations. Deterministic result:
+The bundled fixture (`fixtures/demo-races/server.ts`, port 3113) is a
+single-node **in-memory Express** app — it proves RaceBench detects
+concurrency bugs in handlers, **not** that your production database or
+multi-instance deployment is safe. Wire suites against staging with real
+transactions, locks, and unique constraints for that.
 
-| Scenario                                          | Result | Why                                    |
-| ------------------------------------------------- | ------ | -------------------------------------- |
-| counter: parallel increments are not lost         | ✗ FAIL | read-modify-write across `await` loses most of 50 updates |
-| counter: atomic increments preserve every update  | ✓ PASS | synchronous `+= 1`, nothing lost      |
-| coupon: limited stock cannot be oversold          | ✗ FAIL | check-then-act: ~all 25 requests succeed with stock 1     |
-| coupon: atomic reserve never oversells            | ✓ PASS | sync check + decrement, exactly 1 2xx |
+The demo exercises **all four invariant kinds** (`exact-count`, `at-most`,
+`uniqueness`, `monotonic`) with planted bugs beside correct counterparts:
 
-So the demo prints **`2 pass · 2 fail (expected demo outcome)`** and exits 0 —
-that is the proof RaceBench works. `racebench run` against your own API exits
-1 when an invariant actually fails.
+| Scenario                                          | Invariant    | Result | Why                                    |
+| ------------------------------------------------- | ------------ | ------ | -------------------------------------- |
+| counter: parallel increments are not lost         | exact-count  | ✗ FAIL | read-modify-write across `await` loses most of 50 updates |
+| counter: atomic increments preserve every update  | exact-count  | ✓ PASS | synchronous `+= 1`, nothing lost      |
+| coupon: limited stock cannot be oversold          | at-most      | ✗ FAIL | check-then-act: ~all 25 requests succeed with stock 1     |
+| coupon: atomic reserve never oversells            | at-most      | ✓ PASS | sync check + decrement, exactly 1 2xx |
+| coupon-code: parallel mints must be unique (RB-003) | uniqueness | ✗ FAIL | racy seq bump mints duplicate `body.code` values |
+| coupon-code: atomic mint never duplicates         | uniqueness   | ✓ PASS | sync seq — 25 distinct codes           |
+| version: committed counter is monotonic (run 1)   | monotonic    | ✓ PASS | first observation records watermark 20 |
+| version: committed counter is monotonic (run 2)   | monotonic    | ✗ FAIL | reset + single bump regresses vs prior run |
+
+`npm run demo` prints **`4 pass · 4 fail (expected demo outcome)`** and exits
+**0** only when every per-scenario verdict matches the golden manifest
+(`src/engine/demo-golden.ts`); it exits **1** on any mismatch. `racebench run`
+against your own API exits **1** when an invariant actually fails.
 
 ## Race any API
 

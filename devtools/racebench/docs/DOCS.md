@@ -100,7 +100,8 @@ Failures produce a structured finding:
 - True concurrency: `Promise.all` dispatch, per-request timing.
 - Four invariant kinds with diagnosis text that names the likely bug pattern.
 - CLI and web UI at parity: the same suite, the same report, the same evidence.
-- Bundled demo fixture with two planted race bugs and two atomic counterparts.
+- Bundled demo fixture with four planted race bugs and four atomic counterparts
+  covering all four invariant kinds.
 
 ## Architecture
 
@@ -171,8 +172,8 @@ racebench demo
   it**. Exit codes: `0` no failures, `1` any fail/error, `2` usage error.
 - `scenarios` — list names + invariant one-liners.
 - `demo` — spawn fixture → run full suite → print → kill fixture. Exit `0`
-  always; the golden outcome `2 pass · 2 fail (expected demo outcome)` is
-  *supposed* to be that way.
+  when the report matches `src/engine/demo-golden.ts` (`4 pass · 4 fail` with
+  per-scenario verdicts); exit `1` on golden mismatch; exit `2` on setup errors.
 
 ## HTTP API reference
 
@@ -265,9 +266,27 @@ it fails loudly the moment the handler loses updates.
 
 ## Limitations & roadmap
 
-- The bundled fixture is single-node, in-memory state. Distributed backends
-  (multi-instance DBs, queues) are the obvious next frontier: the roadmap adds
-  a `distributed` fixture mode with an external Postgres/Redis backing store.
+- **Demo ≠ production DB safety.** The golden demo runs against
+  `fixtures/demo-races/server.ts`: a single-process, in-memory Express app on
+  port 3113. Passing the demo proves RaceBench correctly evaluates invariants
+  and surfaces handler-level races (read-modify-write, check-then-act, duplicate
+  minting, monotonic rollback). It does **not** prove your API is safe under
+  Postgres transactions, row-level locks, unique constraints, or multi-instance
+  load — point scenarios at staging with real persistence for that.
+- **What the golden demo covers**
+
+  | Invariant kind | Demo scenarios |
+  | -------------- | -------------- |
+  | `exact-count`  | Counter lost updates vs atomic increments |
+  | `at-most`      | Coupon oversell vs atomic reserve |
+  | `uniqueness`   | Parallel code mint (RB-003) vs sync mint |
+  | `monotonic`    | Back-to-back runs of the same scenario name: high watermark, then reset regression |
+
+  Golden summary: **4 pass · 4 fail** — verified by `racebench demo` /
+  `npm run demo` against `demo-golden.ts`.
+- Distributed backends (multi-instance DBs, queues) are the obvious next
+  frontier: the roadmap adds a `distributed` fixture mode with an external
+  Postgres/Redis backing store.
 - `monotonic` is MVP-grade: a single verify passes with the value recorded;
   cross-process memory comes with a persistent report store.
 - OpenAPI auto-scenario generation (derive exact-count/uniqueness scenarios
@@ -278,9 +297,11 @@ it fails loudly the moment the handler loses updates.
 
 ## FAQ
 
-**Why does the demo exit 0 when 2 scenarios fail?**
-Because the demo *plants* those bugs. `2 pass · 2 fail` is the golden outcome
-proving RaceBench works. `racebench run` exits `1` on real failures.
+**Why does the demo exit 0 when 4 scenarios fail?**
+Because the demo *plants* those bugs. `4 pass · 4 fail` is the golden outcome
+(all four invariant kinds exercised). `racebench demo` exits `1` if counts or
+per-scenario verdicts drift. `racebench run` exits `1` on real failures against
+your API.
 
 **Does it work against any framework?**
 Anything that answers HTTP: Express, Fastify, Rails, Go, Laravel. RaceBench
@@ -299,7 +320,8 @@ measuring, which is why the demo bugs are engineered to be direction-stable.
 
 Issues and PRs welcome. Keep the design system tokens in `src/ui/styles.css`
 exact, keep `src/md.ts` escape-first, and never make the golden demo
-direction-flip: it must always report 2 pass · 2 fail.
+direction-flip: it must always report **4 pass · 4 fail** with the verdicts in
+`src/engine/demo-golden.ts`.
 
 ## License
 

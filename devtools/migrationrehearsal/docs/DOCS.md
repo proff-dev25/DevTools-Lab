@@ -29,7 +29,7 @@ bun run cli -- rehearse fixtures/demo-db        # per-step timeline + findings +
 bun run cli -- rehearse fixtures/demo-db --scale 0.2   # rehearsal at 20 % prod volume
 bun run cli -- report fixtures/demo-db          # standalone Markdown report on stdout
 bun run cli -- gate fixtures/demo-db --max-lock-sec 30    # exit 1 — the demo fixture blows the findings gate
-bun run demo                                    # rehearse + verify the golden counts
+bun run demo                                    # golden gate — exit 1 on mismatch
 PORT=3114 bun src/server/index.ts               # web UI → http://localhost:3114
 ```
 
@@ -56,9 +56,9 @@ Paths: all tool-owned paths resolve via `import.meta.url` (never `process.cwd()`
 | `migrationrehearsal gate [dir]` | `--max-lock-sec <s>` (default 30), `--baseline <file>` | Exit **1** when any step's estimated write-lock window exceeds the budget or any critical/high finding survives the baseline | 0, 1, 2 |
 | `migrationrehearsal sensitivity [dir]` | `--volumes <list>` (default "20,50,100"), `--budget <sec>`, `--json` | Re-rehearse at several volume percentages (1–6 integers, 5–100) and compare per-step estimated lock windows against the budget: per-volume summary table, per-step lock matrix, scaling cliff. Informational — always exit 0 | 0, 2 |
 | `migrationrehearsal osc [dir]` | `--out <file>`, `--json` | Render the online-migration (OSC) playbook for the risky operations as Markdown on stdout (or `--out`): per-step recipes (CONCURRENTLY / expand-and-contract / NOT VALID / split-transaction) with concrete SQL + notes | 0, 2 |
-| `migrationrehearsal demo` | — | Rehearse the bundled fixture, verify the golden counts, always exit 0 | 0 |
+| `migrationrehearsal demo` | — | Rehearse the bundled fixture, verify the golden counts (includes informational gate preview); exit 1 on golden mismatch | 0, 1 |
 
-Exit codes: **0** clean / within budget · **1** gate failed · **2** usage error (bad dir, bad scale, bad baseline).
+Exit codes: **0** clean / within budget · **1** gate failed or demo golden mismatch · **2** usage error (bad dir, bad scale, bad baseline).
 
 `[dir]` accepts either a **wrapped** folder (`<dir>/migrations/` + `<dir>/tables.json` — the fixture's shape) or the migrations directory itself (manifest looked up in the dir, then its parent).
 

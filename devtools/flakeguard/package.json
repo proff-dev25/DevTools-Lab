@@ -1,7 +1,7 @@
 {
   "name": "flakeguard",
   "version": "0.2.0",
-  "description": "Flaky test radar & quarantine desk — ingests CI test reports, statistically scores every test for flakiness (0-100), auto-quarantines chronic flakes, routes flake debt to owners via CODEOWNERS and gates CI when quarantine budgets expire; CLI + web UI with full parity.",
+  "description": "Flaky test radar & quarantine desk — ingests CI test reports, assigns weighted heuristic flakiness scores (0-100), auto-quarantines chronic flakes, routes flake debt to owners via CODEOWNERS and gates CI when quarantine budgets expire; CLI + web UI with full parity.",
   "type": "module",
   "license": "MIT",
   "engines": {

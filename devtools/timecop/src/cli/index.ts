@@ -92,8 +92,8 @@ Examples:
   $ timecop demo
 
 Exit codes:
-  0  clean / within gate
-  1  audit gate failed
+  0  clean / within gate / demo golden matched
+  1  audit gate failed / demo golden mismatch
   2  usage error
 `,
 );
@@ -237,7 +237,7 @@ program
 
 program
   .command("demo")
-  .description("scan the bundled demo fixture and verify the golden counts (always exits 0)")
+  .description("scan the bundled demo fixture and verify the golden counts (exit 1 on mismatch)")
   .action(() => {
     const fixture = resolve(PACKAGE_ROOT, "fixtures", "demo-app");
     const report = scan(fixture);
@@ -266,7 +266,7 @@ program
         ? "\n✓ golden verified — the demo fixture is stable"
         : "\n✗ golden DRIFT — update the fixture and DEMO_GOLDEN in src/engine/rules.ts together",
     );
-    process.exitCode = 0; // demo always exits 0, even on golden drift
+    process.exitCode = ok ? 0 : 1;
   });
 
 async function main(): Promise<void> {

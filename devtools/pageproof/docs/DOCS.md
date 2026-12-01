@@ -54,7 +54,7 @@ page (cap 500); cursor endpoints follow `nextCursor` until it is `null` or absen
 | Capability | CLI | UI |
 | --- | --- | --- |
 | Run the full invariant battery | `pageproof run --config demo` | Run tab → ▶ Run invariants |
-| Filter by endpoint / invariant | `--endpoint cursor`, `--invariant stability` | invariant checkboxes |
+| Filter by endpoint / invariant | `--endpoint cursor`, `--invariant stability` | endpoint + invariant checkboxes |
 | Machine-readable report | `--json` (full `RunReport`) | Results tab renders the same report |
 | Invariant catalog | `pageproof invariants` | Run tab descriptions |
 | Replay a saved report | `pageproof report --file report.json` | Results tab |
@@ -111,7 +111,7 @@ Open **http://localhost:3102** — the Run tab is pre-loaded with the bundled ta
 | `pageproof run --config <path\|demo> [--endpoint n] [--invariant n…] [--json] [--base-url u]` | run the battery | 0 clean · 1 any fail · 2 usage |
 | `pageproof invariants` | print the invariant catalog | 0 |
 | `pageproof report --file x.json` | pretty-print a saved RunReport | 0 · 2 bad file |
-| `pageproof demo` | spawn fixture → full run → golden-outcome check | always 0 |
+| `pageproof demo` | spawn fixture → full run → golden-outcome check | 0 golden match · 1 mismatch · 2 usage |
 
 `run` with `--config demo` auto-spawns the bundled fixture if `http://127.0.0.1:3112` is not
 reachable, runs, then kills only the child it spawned.
@@ -137,7 +137,8 @@ All responses are `Cache-Control: no-store`. The SPA host substitutes `__XT_PORT
 ## UI guide
 
 - **Run tab** — target card (name, base URL, endpoint chips with mode badges, fixture pill with
-  Start/Stop), invariant checkboxes with one-line descriptions, violet **Run invariants** button.
+  Start/Stop), **endpoint** checkboxes (subset filter; same as `--endpoint` / `POST … endpoints`),
+  invariant checkboxes with one-line descriptions, violet **Run invariants** button.
 - **Results tab** — summary strip (pass / fail / warn), then per-endpoint invariant cards: status
   badge (✓ PASS / ✗ FAIL / ! WARN), mono stats, evidence chips for duplicated/skipped ids, the
   writer timeline (one bar per insert, positioned at its millisecond offset, hover for details)
@@ -149,7 +150,7 @@ All responses are `Cache-Control: no-store`. The SPA host substitutes `__XT_PORT
 | Concept | CLI | UI |
 | --- | --- | --- |
 | Target | `--config` (file or `demo`) | bundled config card |
-| Endpoint filter | `--endpoint cursor` | (run all; results grouped per endpoint) |
+| Endpoint filter | `--endpoint cursor` (repeatable in shell via multiple runs) | endpoint checkboxes (multi-select subset) |
 | Invariant filter | `--invariant stability …` | checkboxes |
 | Report | colored table / `--json` | summary strip + cards |
 | Same engine | `src/engine/runner.ts` | `src/engine/runner.ts` |
@@ -206,6 +207,30 @@ All responses are `Cache-Control: no-store`. The SPA host substitutes `__XT_PORT
 Run it: `pageproof run --config ./shop.config.json`. Your API must expose the reset contract
 (`POST /api/test/reset`) for deterministic batteries; if the target is unreachable, PageProof
 tells you instead of guessing.
+
+## Finding IDs on the demo golden path
+
+Stable `PP-001` … `PP-010` ids label evidence in reports. Running the **bundled demo** with the
+full battery (both `offset` and `cursor` endpoints) produces findings only from this set:
+
+| ID | Endpoint (demo) | Invariant | Golden status |
+| --- | --- | --- | --- |
+| PP-003 | offset | stability | fail |
+| PP-005 | offset | cursorSoundness | warn |
+| PP-007 | offset | boundaries | fail (with PP-008) |
+| PP-008 | offset | boundaries | fail (with PP-007) |
+
+All other PP ids are implemented and emitted when your API misbehaves, but **do not fire** on the
+documented demo outcome:
+
+| ID | Invariant | Typical trigger (not seen on demo) |
+| --- | --- | --- |
+| PP-001 | completeness | duplicate ids on a mutation-free walk |
+| PP-002 | completeness | skipped ids between two walks |
+| PP-004 | stability | pre-existing rows missing after concurrent inserts |
+| PP-006 | cursorSoundness | same cursor, different rows without mutation |
+| PP-009 | totals | `total` ≠ walked row count |
+| PP-010 | stability | no `writers[]` entry (invariant WARN only) |
 
 ## Limitations & roadmap
 

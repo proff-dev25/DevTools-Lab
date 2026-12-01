@@ -15,7 +15,7 @@ from `stats.samples`, B − A deltas, `doneBatchIds` batch-set diff).
 
 ```bash
 bun install
-bun run demo          # plan → dry-run → crash-sim run → resume → verify → planted-failure run
+bun run demo          # golden gate: plan → dry-run → crash-sim → resume → verify → explode-demo (exit 1 on mismatch)
 bun run dev           # workspace UI + HTTP API on http://localhost:3110
 bun run cli -- plan normalize-emails
 bun run cli -- dry-run normalize-emails --samples 20
@@ -52,6 +52,16 @@ datasets standing in for DB cursors — the batch/checkpoint/throttle/verify mec
 1:1 with a real table backfill (documented honestly in the docs).
 
 ## Golden numbers (bundled fixture — verified by `bun run demo`)
+
+The headline “40-million-row UPDATE” names the *class* of production problem; the MVP
+stores are **JSONL files**, not SQL tables. The bundled fixture is **4,000 rows** —
+the mechanics (batching, checkpoint, throttle, verify) mirror a real table backfill;
+only the I/O layer is file-backed (see `docs/DOCS.md`).
+
+`npm run demo` exercises **B001** (explode transform errors), **B002** (via explode
+invariants), and **B005** (dry-run marker gate on run) — not **B003** (stale checkpoint;
+mutate the source after a partial run) or **B004** (unsafe throttle; raise
+`throttleRowsPerSec` above 5,000 in a def).
 
 | Check | Value |
 |---|---|

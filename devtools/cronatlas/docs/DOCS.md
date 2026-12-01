@@ -115,9 +115,9 @@ The bundled fixture is deliberately broken: 13 schedules · 5 findings — 1 hig
 | `cronatlas audit [dir]` | `--max-severity <level>` (default `high`), `--baseline <file>` | Exit 1 if any finding at severity ≥ max survives the baseline | 0, 1, 2 |
 | `cronatlas baseline [dir]` | `--out <file>` (default `.cronatlas-baseline.json`) | Write current finding ids as `{"ids":[…]}` | 0, 2 |
 | `cronatlas codegen [dir]` | `--out <file>` | Generate typed `cron-atlas.ts` (stdout or file) | 0, 2 |
-| `cronatlas demo` | — | Scan the bundled fixture, verify the golden counts, always exit 0 | 0 |
+| `cronatlas demo` | — | Scan the bundled fixture and verify the golden counts | 0, 1 |
 
-Exit codes: **0** clean / within gate · **1** audit gate failed · **2** usage error (bad dir, bad expression, bad baseline, unknown flag).
+Exit codes: **0** clean / within gate / demo golden matched · **1** audit gate failed / demo golden mismatch · **2** usage error (bad dir, bad expression, bad baseline, unknown flag).
 
 A baseline is plain JSON — `{"ids": ["C001:60 * * * *:src/jobs/heavy-sync.service.ts:18", …]}`. Commit one and the gate only fails on *new* schedule rot. Ids are `CODE:EXPR:file:line` (C002 is `C002:<expr>`, C006 is `C006:repo`), so they are stable for a given expression at a given location; moving code changes the id, which deliberately re-flags it during refactors.
 
@@ -219,7 +219,9 @@ Severity order: critical > high > medium > low > info (no critical findings in v
 
 **Known limitations**
 
+- Cron parsing and next-run math are **hand-rolled** (no cron library) — good enough for repo census, not a full cron-spec implementation.
 - Extraction is **regex-based**, not AST: expressions built at runtime (`cron.schedule(buildExpr())`), string concatenation, and indirect scheduling are not tracked. Literal expressions in the supported call shapes *are* tracked.
+- **C003** and **C004** are **heuristics**: C003 keys off a path/hint regex for “heavy” jobs; C004 flags hour-2 windows without a timezone — neither is a guarantee of runtime behavior.
 - Next-run math is **UTC-only** — deliberate, not a bug: local-time scheduling is exactly where DST lives, and C004 exists to push you to pin timezones. CronAtlas shows you the UTC clock, not the wall clock.
 - Next runs are computed at scan time and frozen into the report; the report is a snapshot, not a live calendar.
 - There is no persistence: scan history lives in an in-memory ring buffer (last 8) and dies with the server process.
@@ -253,7 +255,7 @@ Severity order: critical > high > medium > low > info (no critical findings in v
 bun install
 bunx tsc --noEmit                              # typecheck must stay clean
 bun run cli -- scan fixtures/demo-app          # golden: 13 schedules · 5 findings
-bun run demo                                   # verifies the golden outcome automatically
+bun run demo                                   # golden gate — exit 1 on mismatch
 ```
 
 `fixtures/demo-app` is the golden test: it must always produce exactly **13 schedules · 5 findings — 1 high / 2 medium / 1 low / 1 info** (C001, C002, C003, C004, C005 exactly once each). If you change the engine, make the fixture agree — and keep the no-build-step, no-test-framework, no-CDN philosophy intact. PRs welcome.

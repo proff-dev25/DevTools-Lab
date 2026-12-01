@@ -35,7 +35,7 @@ bun run cli -- baseline fixtures/demo-app --out /tmp/ea.json
 bun run cli -- audit fixtures/demo-app --baseline /tmp/ea.json   # exit 0 — within baseline
 bun run cli -- codegen fixtures/demo-app  # typed error-codes.ts on stdout
 bun run cli -- contract fixtures/demo-app # the client-facing API error contract (markdown)
-bun run demo                              # scan the fixture + verify golden counts
+bun run demo                              # golden gate — exit 1 on mismatch
 PORT=3107 bun src/server/index.ts         # web UI → http://localhost:3107
 ```
 
@@ -60,7 +60,7 @@ PORT=3107 bun src/server/index.ts         # web UI → http://localhost:3107
 | `baseline [dir]` | `--out <file>` (default `.erroratlas-baseline.json`) | 0 / 2 |
 | `codegen [dir]` | `--out <file>` | 0 / 2 |
 | `contract [dir]` | `--format md\|openapi\|json` (default md), `--out <file>` | 0 / 2 |
-| `demo` | — | 0 |
+| `demo` | — | 0 / 1 |
 
 ## Analyze any project
 
@@ -94,10 +94,11 @@ The web UI's Registry tab has an **Analyze any project** card: type any project 
 
 ## Design notes
 
-- **Deterministic** — same input directory ⇒ identical registry, findings, ids and ordering (sorted everywhere).
+- **Deterministic** — same input directory ⇒ identical registry, findings, ids and ordering (sorted everywhere), within the regex scanner's documented limits.
+- **Regex-based scan** — throw-site and TS-literal registry detection are pattern-based, not AST; dynamic codes and exotic registry shapes are missed (JSON registries parse exactly). See [`docs/DOCS.md`](docs/DOCS.md) § Limitations.
 - **No build step** — TypeScript runs via tsx; the UI is vanilla HTML/CSS/JS; docs render with a tiny dependency-free Markdown engine.
 - **cwd-independent** — every tool-owned path anchors to `import.meta.url`; the CLI behaves identically from any working directory.
-- **Golden fixture** — `fixtures/demo-app` plants exactly one instance of every rule (A005 ×2): 7 findings across 10 tracked codes; `erroratlas demo` verifies it on every run.
+- **Golden fixture** — `fixtures/demo-app` plants exactly one instance of every rule (A005 ×2): 7 findings across 10 tracked codes; `erroratlas demo` verifies it (exit 1 on mismatch).
 
 ## License
 

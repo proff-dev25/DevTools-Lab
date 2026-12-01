@@ -95,7 +95,7 @@ Data flow:
 bun install                                      # or npm install
 bun run cli -- scan fixtures/demo-app            # human-readable report
 bun run cli -- scan fixtures/demo-app --json     # machine-readable report
-bun run demo                                     # scan + verify the golden counts
+bun run demo                                     # golden gate — exit 1 on mismatch
 PORT=3106 bun src/server/index.ts                # web UI on http://localhost:3106
 ```
 
@@ -112,8 +112,9 @@ The bundled fixture is deliberately indebted: **6 findings — 0 critical, 1 hig
 | `flagscope codegen [dir]` | `--out <file>` | Generate typed `flags.ts` (stdout or file) | 0, 2 |
 | `flagscope score [dir]` | `--json` | The 0–100 hygiene score + grade (A–F) + per-finding deduction breakdown | 0, 2 |
 | `flagscope cleanup [dir]` | `--out <file>` | The ordered flag-cleanup plan as checklist markdown (stdout or file) | 0, 2 |
+| `flagscope demo` | — | Scan the bundled fixture and verify the golden counts | 0, 1 |
 
-Exit codes: **0** clean / within gate · **1** audit gate failed · **2** usage error (bad dir, bad baseline, unknown flag).
+Exit codes: **0** clean / within gate / demo golden matched · **1** audit gate failed / demo golden mismatch · **2** usage error (bad dir, bad baseline, unknown flag).
 
 A baseline is plain JSON — `{"ids": ["F001:new-checkout-flow:src/checkout.ts:16", …]}`. Commit one and the gate only fails on *new* debt. Ids are `CODE:FLAG[:file:line]`, stable for a given flag at a given location.
 
@@ -208,6 +209,7 @@ The walker skips `node_modules/`, `.git/`, `dist/`, `build/`, `.next/`, `coverag
 **Known limitations**
 
 - The usage scan is **regex-based**, not AST: computed flag names (`isEnabled(prefix + name)`), aliased helper functions (`const gate = isEnabled`) and provider SDK calls not in the pattern list are not tracked.
+- **F005** (zombie name) is a **name-pattern heuristic** — flags containing `temp`, `old`, `test`, `legacy`, or a year substring can false-positive on legitimate names.
 - TS-literal declaration parsing is best-effort; exotic shapes (spread entries, generated flags) may be missed.
 - Flags are tracked globally; per-tenant / per-context flag state is out of scope.
 - No provider APIs yet — LaunchDarkly / Unleash / Statsig adapters are on the roadmap.
@@ -237,6 +239,7 @@ The walker skips `node_modules/`, `.git/`, `dist/`, `build/`, `.next/`, `coverag
 bun install
 bunx tsc --noEmit                              # typecheck must stay clean
 bun run cli -- scan fixtures/demo-app --json   # golden: 6 findings · 8 flags
+bun run demo                                   # golden gate — exit 1 on mismatch
 ```
 
 `fixtures/demo-app` is the golden test: it must always produce exactly 0 critical / 1 high / 3 medium / 1 low / 1 info findings across 8 tracked flags. If you change the engine, make the fixture agree — and keep the no-build-step, no-test-framework, no-CDN philosophy intact. PRs welcome.

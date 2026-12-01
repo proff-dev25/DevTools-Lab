@@ -13,7 +13,7 @@
   "scripts": {
     "cli": "tsx src/cli/index.ts",
     "dev": "tsx watch src/server/index.ts",
-    "demo": "tsx src/cli/index.ts scan fixtures/demo-app",
+    "demo": "tsx src/cli/index.ts demo",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

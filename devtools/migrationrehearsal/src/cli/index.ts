@@ -365,20 +365,21 @@ program
 
 program
   .command("demo")
-  .description("rehearse the bundled fixture, verify the golden counts, always exit 0")
+  .description("rehearse the bundled fixture, verify the golden counts (exit 1 on mismatch)")
   .action(() => {
     let report: RehearsalReport;
     try {
       report = rehearse(FIXTURE_DIR, 1);
     } catch (err) {
       console.error(`demo fixture missing or unreadable: ${err instanceof Error ? err.message : String(err)}`);
-      return; // exit 0 — always
+      process.exitCode = 1;
+      return;
     }
     printRehearsal(report);
     console.log("Estimated migration timeline");
     console.log(timelineBars(buildTimeline(report)).join("\n"));
     console.log("");
-    console.log("Gate preview (--max-lock-sec 30, empty baseline — the gate itself exits 1, the demo does not):");
+    console.log("Gate preview (--max-lock-sec 30, empty baseline — informational; run `gate` for exit 1):");
     const gate = runGate(report, 30, []);
     for (const line of gateLines(gate, 30)) console.log(`  ${line}`);
     console.log("");
@@ -435,7 +436,7 @@ program
       console.log(`  ${ok ? "✓" : "✗"} ${name}: ${actual}`);
     }
     console.log(allOk ? "\n✓ golden outcome verified — README and docs match reality" : "\n✗ golden MISMATCH — update GOLDEN in src/cli/index.ts, README and docs");
-    // exit 0 always — the demo is a human smoke test, not a gate
+    process.exitCode = allOk ? 0 : 1;
   });
 
 async function main(): Promise<void> {

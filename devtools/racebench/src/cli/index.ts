@@ -13,6 +13,7 @@ import {
   ensureFixture,
   loadSuite,
   runSuite,
+  verifyDemoGolden,
   type RunReport,
   type Suite,
 } from "../engine/index";
@@ -149,7 +150,7 @@ program
 
 program
   .command("demo")
-  .description("run the bundled demo suite against the bundled race fixture (spawns + kills it); exit 0 always")
+  .description("run the bundled demo suite against the bundled race fixture (spawns + kills it); exit 0 on golden match, 1 on mismatch")
   .action(async () => {
     const suite = loadSuiteOrExit(bundledSuitePath());
     let child: ChildProcess | null = null;
@@ -157,20 +158,25 @@ program
       const handle = await ensureFixture(suite.baseUrl);
       child = handle.child;
     } catch (err) {
-      console.error(`⚠ demo could not run: ${err instanceof Error ? err.message : String(err)}`);
-      process.exitCode = 0;
-      return;
+      console.error(`✗ demo could not run: ${err instanceof Error ? err.message : String(err)}`);
+      process.exit(2);
     }
     try {
       const report = await runSuite(suite.baseUrl, suite.scenarios);
       printReport(report);
+      const golden = verifyDemoGolden(report);
+      if (!golden.ok) {
+        console.error(paint(C.red, `\n✗ demo golden mismatch: ${golden.reason}`));
+        process.exit(1);
+      }
       console.log(paint(C.bold, `\n${report.stats.pass} pass · ${report.stats.fail} fail (expected demo outcome)`));
+      process.exit(0);
     } catch (err) {
-      console.error(`⚠ demo could not run: ${err instanceof Error ? err.message : String(err)}`);
+      console.error(`✗ demo could not run: ${err instanceof Error ? err.message : String(err)}`);
+      process.exit(2);
     } finally {
       if (child) child.kill("SIGTERM");
     }
-    process.exitCode = 0;
   });
 
 try {

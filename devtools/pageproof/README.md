@@ -37,15 +37,40 @@ bun run cli -- invariants                   # invariant catalog
 | totals            | ✓ PASS                      | ✓ PASS            |
 | stability         | ✗ FAIL (PP-003 duplicated)  | ✓ PASS            |
 
-That table is the **expected demo outcome** — `pageproof demo` verifies it every run and exits 0.
+That table is the **expected demo outcome** — `npm run demo` / `pageproof demo` verifies it every run
+(exit **0** when golden matches, exit **1** on mismatch).
+
+## Finding IDs (PP-001 … PP-010)
+
+Each finding has a stable `PP-*` id. On the **bundled demo golden path** (full battery, both
+endpoints), these actually fire:
+
+| ID | When it fires on demo |
+| --- | --- |
+| PP-003 | **offset** `stability` — duplicated rows under concurrent inserts |
+| PP-005 | **offset** `cursorSoundness` — page-repeat drift (WARN, not FAIL) |
+| PP-007 | **offset** `boundaries` — `limit=500` probe → 5xx |
+| PP-008 | **offset** `boundaries` — `page=-1` returns data |
+
+These exist in the engine but **do not emit findings** on the demo golden path (invariant still
+runs; status is pass/warn without a PP id unless noted):
+
+| ID | Invariant | Why untriggered on demo |
+| --- | --- | --- |
+| PP-001 | completeness | walk is duplicate-free on both endpoints |
+| PP-002 | completeness | second walk finds no skips |
+| PP-004 | stability | cursor reader sees every pre-existing row |
+| PP-006 | cursorSoundness | cursor replay is deterministic |
+| PP-009 | totals | `total` matches walked count |
+| PP-010 | stability | demo config includes a writer (only fires when `writers[]` is empty → WARN) |
 
 ## Invariants
 
-- **completeness** — a mutation-free walk visits every row exactly once (PP-001 dupes, PP-002 skips)
-- **cursorSoundness** — same cursor ⇒ same window; offset page-repeat documents drift (PP-005/PP-006)
-- **boundaries** — negative page, zero/huge limits, garbage cursors must 4xx, never 5xx (PP-007/PP-008)
-- **totals** — reported `total` equals walked rows (PP-009)
-- **stability** — reader pages while a writer inserts ×12; no dupes, no lost rows (PP-003/PP-004)
+- **completeness** — a mutation-free walk visits every row exactly once (**PP-001** dupes, **PP-002** skips)
+- **cursorSoundness** — same cursor ⇒ same window; offset page-repeat documents drift (**PP-005** / **PP-006**)
+- **boundaries** — negative page, zero/huge limits, garbage cursors must 4xx, never 5xx (**PP-007** / **PP-008**)
+- **totals** — reported `total` equals walked rows (**PP-009**)
+- **stability** — reader pages while a writer inserts ×12; no dupes, no lost rows (**PP-003** / **PP-004**; **PP-010** when no writer configured)
 
 ## Prove any paginated API
 

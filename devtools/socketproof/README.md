@@ -14,7 +14,7 @@ parity), planted-bug fixtures as the test suite.
 
 ```bash
 bun install
-bun run demo          # full golden pipeline against the bundled chat fixture (always exit 0)
+bun run demo          # golden gate: record → infer → scenario → chaos (exit 1 on mismatch)
 bun run dev           # workspace UI + HTTP API on http://localhost:3111
 bun run cli -- record --demo --out traces/demo.json
 bun run cli -- check --trace traces/demo.json --url demo
@@ -34,8 +34,9 @@ Every command accepts `--url ws://host:port` to audit a real server, or `--url d
 
 1. **Record** — capture every frame (direction, timing, payload) of a session into a
    replayable trace under `data/traces/`.
-2. **Infer** — merge recorded payloads into a per-event contract (leaf types, object
-   keys, array items, nullability) + ack stats. The contract IS the editable spec.
+2. **Infer** — merge recorded payloads into a **shallow** per-event contract (leaf types,
+   object keys, array items, nullability from sampled frames — not full JSON Schema) + ack stats.
+   The contract IS the editable spec. **Wire format:** JSON text frames only (`{event, data, ackId?}`).
 3. **Check** — replay a trace's outbound events against a live target and assert the
    contract: schema violations, unknown events, missing acks, ack timeouts.
 4. **Chaos** — replay with injected disconnects, duplicate deliveries, reordering,
@@ -59,6 +60,10 @@ Every command accepts `--url ws://host:port` to audit a real server, or `--url d
 | `reconnect-backlog` scenario | **fails with 1 finding** — SF001 backlog gap (catches the planted bug) |
 | chaos `all --seed 42` | **1 × SC004** duplicate double-apply |
 | coherence probe after chaos | **ok** |
+
+`npm run demo` always proves exactly two planted behaviors: **SF001** (reconnect backlog gap
+in the `reconnect-backlog` scenario) and **SC004** (duplicate double-apply under chaos).
+It does not exercise every catalog code in one run.
 
 Planted bugs the demo proves are caught: the reconnect **backlog skips one message**
 from the disconnect window, and **duplicate delivery double-applies** (no idempotency

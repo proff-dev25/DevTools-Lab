@@ -97,7 +97,7 @@ Data flow:
 bun install                                      # or npm install
 bun run cli -- scan fixtures/demo-app            # human-readable report
 bun run cli -- scan fixtures/demo-app --json     # machine-readable report
-bun run demo                                     # scan + verify the golden counts
+bun run demo                                     # golden gate — exit 1 on mismatch
 PORT=3108 bun src/server/index.ts                # web UI on http://localhost:3108
 ```
 
@@ -114,9 +114,9 @@ The bundled fixture is deliberately broken: **11 findings — 0 critical, 3 high
 | `timecop codegen [dir]` | `--out <file>` | Generate `safe-time.ts` (stdout or file) | 0, 2 |
 | `timecop zones [dir]` | `--json` | Resolve every tz literal in the target via Intl — IANA validity, occurrences, files, UTC offset sampled at build time, local-time sample + advice | 0, 2 |
 | `timecop migration [dir]` | `--out <file>`, `--json` | Build the legacy moment/`getYear` migration checklist from a fresh scan — markdown to stdout, a file, or JSON | 0, 2 |
-| `timecop demo` | — | Scan the fixture and verify the golden counts (always exits 0) | 0 |
+| `timecop demo` | — | Scan the fixture and verify the golden counts (exit 1 on mismatch) | 0, 1, 2 |
 
-Exit codes: **0** clean / within gate · **1** audit gate failed · **2** usage error (bad dir, bad baseline, unknown flag).
+Exit codes: **0** clean / within gate / demo golden matched · **1** audit gate failed or demo golden mismatch · **2** usage error (bad dir, bad baseline, unknown flag).
 
 A baseline is plain JSON — `{"ids": ["T001:src/orders.ts:11", …]}`. Commit one and the gate only fails on *new* drift. Ids are `CODE:file:line`, so they are stable for a given rule at a given location; moving code changes the id, which deliberately re-flags it during refactors.
 
@@ -252,7 +252,7 @@ Severity order: critical > high > medium > low > info. No rule emits `critical` 
 ```bash
 bun install
 bunx tsc --noEmit                              # typecheck must stay clean
-bun run demo                                   # golden: 11 findings (0c / 3h / 4m / 1l / 3i)
+bun run demo                                   # golden gate — exit 1 on mismatch (11 findings: 0c / 3h / 4m / 1l / 3i)
 bun run cli -- scan fixtures/demo-app --json   # machine-readable golden
 ```
 
@@ -298,7 +298,7 @@ Download the current report as a standalone file from the Overview toolbar.
 ```bash
 timecop rules                              # print the T001–T008 catalog
 timecop codegen . --out src/safe-time.ts   # drop the safe-time helpers next to your code
-timecop demo                               # scan the fixture + verify the golden counts
+timecop demo                               # golden gate — exit 1 on mismatch
 timecop zones fixtures/demo-app --json     # resolve every tz literal via Intl
 timecop migration fixtures/demo-app --out MIGRATION.md
 ```

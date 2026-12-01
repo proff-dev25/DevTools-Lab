@@ -36,13 +36,18 @@ export function isSecretKey(key: string, value?: string): boolean {
   return false;
 }
 
-/** A placeholder is safe in .env.example: <like-this>, changeme/xxx/example/your-…, or empty. */
+/**
+ * A placeholder is safe in .env.example: empty, <like-this>, or whole-value
+ * changeme / xxx / example / your-… tokens. Substring matches are rejected so
+ * values like sk_live_…NeverCommitThis are not falsely treated as placeholders.
+ */
 export function isPlaceholderValue(value: string | undefined): boolean {
   if (value === undefined) return true;
   const v = value.trim();
   if (v === "") return true;
   if (/^<.*>$/.test(v)) return true;
-  if (/changeme|xxx|example|your[-_]/i.test(v)) return true;
+  if (/^(changeme|xxx|example)$/i.test(v)) return true;
+  if (/^your[-_].+/i.test(v)) return true;
   return false;
 }
 

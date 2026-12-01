@@ -1,8 +1,10 @@
 # QueueLens documentation
 
-**QueueLens** is a static queue topology auditor for TypeScript/JavaScript codebases that use **BullMQ** (Redis) or **RabbitMQ** (amqplib). Your queues are load-bearing infrastructure — QueueLens audits them the way you audit your database schema: by reading the code, not by waiting for production to page you.
+**QueueLens** is a **static** queue topology auditor for TypeScript/JavaScript codebases that use **BullMQ** (Redis) or **RabbitMQ** (amqplib). Your queues are load-bearing infrastructure — QueueLens audits them the way you audit your database schema: by reading the code, not by waiting for production to page you.
 
-It scans a repository with regex heuristics, reconstructs the publish ⇄ consume topology graph, and flags **topology rot**: black-hole publishers, orphan consumers, missing failure handlers, unbounded retries, missing DLQ strategy, non-idempotent processors and overlapping cron schedules.
+It scans a repository with regex heuristics, reconstructs the publish ⇄ consume topology graph, and flags **topology rot**: black-hole publishers, orphan consumers, missing failure handlers, unbounded retries, missing DLQ strategy, non-idempotent processors, overlapping cron schedules, and duplicate BullMQ queue declarations.
+
+An **optional Redis probe** reads BullMQ queue depth counters (waiting/active/completed/failed) when Redis is reachable. QueueLens is **not** a runtime APM tool: it does not detect poison messages, inspect live job payloads, or trace per-job failures in production — only static topology rules plus those optional depth counts.
 
 ## How scanning works
 
@@ -22,8 +24,9 @@ It scans a repository with regex heuristics, reconstructs the publish ⇄ consum
 | Q005 | medium | repo | No queue/exchange named `*failed*`/`*dlq*`/`*dead*` exists (max one finding per repo). |
 | Q006 | info | worker | Processor mutates state (create/update/insert/delete/save/send/charge) and never references `job.id`. |
 | Q007 | low | queue | Two repeatable jobs on the same queue share an identical cron pattern. |
+| Q008 | low | queue | Same BullMQ queue name declared via `new Queue(...)` in more than one file. |
 
-Finding ids are stable (`Q001:analytics`, `Q004:images:resize`, `Q005:repo`, …) and are what the audit baseline pins.
+Finding ids are stable (`Q001:analytics`, `Q004:images:resize`, `Q005:repo`, `Q008:emails`, …) and are what the audit baseline pins. The bundled demo fixture yields **11** findings (Q001–Q007 only); run `npm run demo` to verify that golden set in CI.
 
 ### Documented rule adjustments
 
@@ -62,7 +65,7 @@ Severity order: `critical > high > medium > low > info`.
 | `POST /api/probe` | `{redisUrl?}` → `{status: ok\|unreachable\|skipped, queues?, message?}` — never throws. |
 | `GET /api/docs` | `{markdown, html}` rendered from `docs/DOCS.md`. |
 
-`GET /` serves the vanilla SPA (Topology / Findings / Probe / Docs tabs) with the port injected — no CDNs, no build step.
+`GET /` serves the vanilla SPA (Topology / Findings / Explain / Probe / Docs tabs) with the port injected — no CDNs, no build step. The Explain tab calls `GET /api/explain/:queue` (CLI parity with `queuelens explain`).
 
 ## Probe
 
@@ -70,6 +73,7 @@ The optional live probe connects to Redis (env `REDIS_URL` or `redis://127.0.0.1
 
 ## Limitations (honest)
 
+- **Static only** — no poison-job detection, no live payload inspection, no distributed tracing. The probe returns aggregate BullMQ counts per queue name, not per-job diagnosis.
 - Regex heuristics, not a type checker: dynamic queue names (`new Queue(variable)`), aliased imports, re-exported queue factories and string-built names are not understood.
 - Failure-handler and processor-body windows are character-bounded (2000 / 4000 chars) — extremely large inline processors may be truncated.
 - Cross-file publish resolution relies on `const x = new Queue('name')` variable bindings; factories (`makeQueue('name')`) are invisible.
@@ -90,16 +94,7 @@ names with live Redis counters (existing Redis URL input).
 - API: `POST /api/scan` with `{"path": "/path/to/project"}` (400 with an actionable message when invalid); `POST /api/scan/reset` returns to the demo fixture.
 - CLI parity: `queuelens scan /path/to/project` produces the same topology + findings.
 
-## Pro features
-
-### New rule: Q008 — duplicate queue declaration (low)
-
-The same queue name declared via `new Queue(...)` in more than one location is flagged:
-duplicate declarations drift apart over time (options, prefixes, connection config) until
-production discovers the mismatch.
-
-- Finding id: `Q008:<queue>` · severity: low · fix: "Declare each queue once in a shared module and import it everywhere."
-- The demo fixture declares each queue exactly once, so its golden output is unchanged.
+## UI extras
 
 ### Scan history
 

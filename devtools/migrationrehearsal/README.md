@@ -10,7 +10,11 @@
 
 MigrationRehearsal walks your SQL migration steps against a prod-shape stats manifest (`tables.json`: per-table rows + avg row bytes), detects dangerous operations, estimates durations and write-lock windows at (optionally scaled) prod volume, rehearses rollbacks statically, and gates on a downtime budget — from one CLI and one web UI with full parity.
 
-**It is a static simulator:** it parses migrations + manifest and estimates with a documented cost model. It never touches a database. Every duration/lock number in every output is labelled **estimated**.
+**It is a static simulator:** it parses migrations + manifest and estimates with a documented
+cost model. It does **not** run `EXPLAIN`, connect to a database, or measure real I/O. Every
+duration/lock number in every output is labelled **estimated**. The bundled fixture's
+`tables.json` uses prod-scale **row counts for math** (e.g. events 40M rows) — that shapes
+estimates only; **M004** (`destructive.drop`) is intentionally **not planted** (golden **M004: 0**).
 
 ## Why
 
@@ -34,7 +38,7 @@ bun run cli -- report fixtures/demo-db       # Markdown report on stdout
 bun run cli -- gate fixtures/demo-db --max-lock-sec 30    # exit 1 — gate works
 bun run cli -- sensitivity fixtures/demo-db --budget 1    # volume sweep · scaling cliff at 50 %
 bun run cli -- osc fixtures/demo-db                       # online-migration playbook (Markdown)
-bun run demo                                 # rehearse + verify the golden counts
+bun run demo                                 # golden gate — rehearse + verify counts (exit 1 on mismatch)
 PORT=3114 bun src/server/index.ts            # web UI → http://localhost:3114
 ```
 

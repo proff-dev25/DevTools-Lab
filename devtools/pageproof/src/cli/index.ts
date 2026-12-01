@@ -213,14 +213,21 @@ program
       child = spawned.child;
       const report = await runTarget(config);
       renderReport(report);
+      const golden = isExpectedDemoOutcome(report);
       console.log(
-        isExpectedDemoOutcome(report)
+        golden
           ? C.green(`  ✓ expected demo outcome — offset pagination drifts, cursor pagination holds`)
-          : C.yellow(`  ! outcome differs from the expected demo pattern (offset: WARN/FAIL/FAIL on soundness/boundaries/stability)`),
+          : C.red(`  ✗ golden mismatch — demo fixture or invariants no longer match the documented pattern`),
       );
-      console.log(C.dim(`  demo always exits 0 — it is a showcase, not a gate.`));
+      console.log(
+        C.dim(
+          golden
+            ? `  exits 0 when golden matches · exits 1 on mismatch (use pageproof run for CI gates)`
+            : `  exits 1 — fix the fixture or update docs/GOLDEN if the change was intentional`,
+        ),
+      );
       console.log();
-      process.exitCode = 0;
+      process.exitCode = golden ? 0 : 1;
     } catch (err) {
       console.error(C.red(`pageproof: ${(err as Error).message}`));
       process.exitCode = 2;

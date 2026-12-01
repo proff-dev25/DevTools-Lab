@@ -104,8 +104,8 @@ Examples:
   $ erroratlas demo
 
 Exit codes:
-  0  clean / within gate
-  1  audit gate failed / unknown code (explain)
+  0  clean / within gate / demo golden matched
+  1  audit gate failed / unknown code (explain) / demo golden mismatch
   2  usage error
 `,
 );
@@ -299,7 +299,7 @@ program
 
 program
   .command("demo")
-  .description("scan the bundled demo fixture and verify the golden counts (always exits 0)")
+  .description("scan the bundled demo fixture and verify the golden counts (exit 1 on mismatch)")
   .action(() => {
     const fixture = resolveUserPath("fixtures/demo-app");
     let report: ErrorAtlasReport;
@@ -307,7 +307,8 @@ program
       report = scan(fixture);
     } catch (err) {
       console.error(`erroratlas demo: fixture scan failed — ${err instanceof Error ? err.message : String(err)}`);
-      return; // demo always exits 0
+      process.exitCode = 2;
+      return;
     }
     for (const line of summaryLines(report)) console.log(line);
     console.log("");
@@ -334,14 +335,15 @@ program
       console.log(
         `✓ golden counts verified — ${GOLDEN.total} findings (${GOLDEN.critical} critical / ${GOLDEN.high} high / ${GOLDEN.medium} medium / ${GOLDEN.low} low / ${GOLDEN.info} info) · ${GOLDEN.codesTotal} codes (${GOLDEN.registered} registered / ${GOLDEN.unregistered} unregistered / ${GOLDEN.dead} dead / ${GOLDEN.drifted} drifted)`,
       );
+      process.exitCode = 0;
     } else {
       console.log(
         `✗ GOLDEN MISMATCH — expected ${GOLDEN.total} findings (${GOLDEN.critical}/${GOLDEN.high}/${GOLDEN.medium}/${GOLDEN.low}/${GOLDEN.info}) and ${GOLDEN.codesTotal} codes, ` +
           `got ${s.total} findings (${s.bySeverity.critical}/${s.bySeverity.high}/${s.bySeverity.medium}/${s.bySeverity.low}/${s.bySeverity.info}) and ${s.codes.total} codes. ` +
           `If you changed the engine, make fixtures/demo-app and the GOLDEN constant agree.`,
       );
+      process.exitCode = 1;
     }
-    // demo always exits 0, by design.
   });
 
 async function main(): Promise<void> {

@@ -98,7 +98,7 @@ Data flow:
 bun install                                      # or npm install
 bun run cli -- scan fixtures/demo-app            # human-readable report
 bun run cli -- scan fixtures/demo-app --json     # machine-readable report
-bun run demo                                     # scan the fixture and verify the golden counts
+bun run demo                                     # golden gate — exit 1 on mismatch
 PORT=3107 bun src/server/index.ts                # web UI on http://localhost:3107
 ```
 
@@ -115,9 +115,9 @@ The bundled fixture is deliberately broken: **7 findings — 0 critical, 2 high,
 | `erroratlas baseline [dir]` | `--out <file>` (default `.erroratlas-baseline.json`) | Write current finding ids as `{"ids":[…]}` | 0, 2 |
 | `erroratlas codegen [dir]` | `--out <file>` | Generate typed `error-codes.ts` (stdout or file) | 0, 2 |
 | `erroratlas contract [dir]` | `--format <fmt>` (md\|openapi\|json, default md), `--out <file>` | The client-facing API error contract — markdown per HTTP status, OpenAPI `responses` map, unmapped-code warnings | 0, 2 |
-| `erroratlas demo` | — | Scan the bundled fixture and verify the golden counts (always exits 0) | 0 |
+| `erroratlas demo` | — | Scan the bundled fixture and verify the golden counts (exit 1 on mismatch) | 0, 1, 2 |
 
-Exit codes: **0** clean / within gate · **1** audit gate failed or unknown code (explain) · **2** usage error (bad dir, bad baseline, unknown flag).
+Exit codes: **0** clean / within gate / demo golden matched · **1** audit gate failed, unknown code (explain), or demo golden mismatch · **2** usage error (bad dir, bad baseline, unknown flag, demo scan failure).
 
 A baseline is plain JSON — `{"ids": ["A001:WALLET_418:src/wallet.ts:6", …]}`. Commit one and the gate only fails on *new* drift. Ids embed the code and location, so they are stable for a given code at a given site; moving code changes the id, which deliberately re-flags it during refactors.
 
@@ -250,7 +250,7 @@ Severity order: critical > high > medium > low > info (no critical rule in v0.1 
 bun install
 bunx tsc --noEmit                              # typecheck must stay clean
 bun run cli -- scan fixtures/demo-app --json   # golden: 7 findings
-bun run demo                                   # verifies the golden counts
+bun run demo                                   # golden gate — exit 1 on mismatch
 ```
 
 `fixtures/demo-app` is the golden test: it must always produce exactly **7 findings — 0 critical / 2 high / 2 medium / 2 low / 1 info — and 10 tracked codes (9 registered · 1 unregistered · 1 dead · 1 drifted)**, one planted instance per rule (A005 ×2). If you change the engine, make the fixture and the `GOLDEN` constant in `src/cli/index.ts` agree — and keep the no-build-step, no-test-framework, no-CDN philosophy intact. PRs welcome.

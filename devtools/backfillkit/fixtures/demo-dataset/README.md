@@ -24,6 +24,8 @@ no randomness, no wall-clock — so the tool's GOLDEN numbers are stable.
 - good run: **completed**, rowsDone = **4,000**; `INV-EMAIL-FORMAT` ✓ · `INV-COUNT` ✓
 - explode-demo: failedBatches = **[9, 19, 29, 39]** (attempts recorded), rowsDone = 3,600
 
+`bun run demo` does **not** exercise **B003** (stale checkpoint) or **B004** (unsafe throttle).
+
 ## Why the email dirt never breaks the invariant
 
 `INV-EMAIL-FORMAT` requires `/^[^\s@]+@[^\s@]+\.[^\s@]+$/` **on output**. All planted

@@ -1,8 +1,8 @@
 # FlakeGuard — flaky-test quarantine, scoring & ownership
 
 > **"Flaky tests are silent CI arson. Track the arsonist."**
-> FlakeGuard ingests CI test reports, statistically scores every test for flakiness
-> (time-decayed), auto-quarantines chronic flakes under an editable policy, routes flake
+> FlakeGuard ingests CI test reports, assigns weighted heuristic flakiness scores (0–100,
+> time-decayed), auto-quarantines chronic flakes under an editable policy, routes flake
 > debt to owners via CODEOWNERS, and gates CI when quarantines expire.
 
 ---
@@ -12,8 +12,8 @@
 - Flaky tests destroy trust in CI. Teams either retry blindly (masking real races) or
   delete tests (losing coverage). Jest/Vitest/Playwright only offer naive per-run retries.
 - Commercial SaaS (BuildPulse, Datadog Test Optimization) solves this for money; the OSS
-  TypeScript ecosystem has no proper flake manager combining **cross-run statistical
-  scoring + quarantine policy + ownership routing**.
+  TypeScript ecosystem has no proper flake manager combining **cross-run weighted
+  heuristic scoring + quarantine policy + ownership routing**.
 - Quarantined tests can't hide forever — but without expiry enforcement they rot silently.
   FlakeGuard ages them out and hard-fails.
 
@@ -33,7 +33,7 @@ bun run cli -- report --owner @payments         # owner-filtered flake report
 bun run cli -- gate --max-score 50              # CI gate (exit 1 on violations)
 bun run cli -- policy show                      # guardrail policy
 bun run cli -- heatmap                          # suite × week text grid
-bun run cli -- demo                             # golden verification, always exit 0
+bun run cli -- demo                             # golden verification (exit 1 on mismatch)
 
 # typecheck
 bun run typecheck
@@ -63,9 +63,10 @@ engine (pure, deterministic)            surfaces (thin wrappers)
   (`testResults[].assertionResults[]`). Runs are deduped by `runId`.
 - **Store**: append-only JSONL at `data/runs.jsonl` + derived `data/state.json` — survives
   restarts, zero external services.
-- **Scoring** (deterministic, time-decayed, half-life 14 days): flip rate (pass↔fail
-  transitions), failure rate, retry rate — weighted `0.5 / 0.3 / 0.2` with per-run
-  recency weights `w = 0.5^(ageDays/14)` → **score 0–100**.
+- **Scoring** (deterministic weighted heuristic, time-decayed, half-life 14 days): flip
+  rate (pass↔fail transitions), failure rate, retry rate — combined at `0.5 / 0.3 / 0.2`
+  with per-run recency weights `w = 0.5^(ageDays/14)` → **score 0–100** (not a formal
+  statistical model).
 - **State precedence**: `quarantined` (active ledger entry) > `failing` (weighted failRate
   ≥ 0.9 && runs ≥ minRuns) > `flaky` (score ≥ flakeScoreThreshold, default 25) > `stable`.
 - **Policy** (`data/policy.json`, seeded defaults): `flakeScoreThreshold 25`, `minRuns 5`,
@@ -76,7 +77,7 @@ engine (pure, deterministic)            surfaces (thin wrappers)
 
 ## CLI reference
 
-Exit codes: **0** ok · **1** gate failed · **2** usage error.
+Exit codes: **0** ok · **1** gate failed or demo golden mismatch · **2** usage error.
 
 | Command | Flags | What it does |
 |---|---|---|
@@ -90,7 +91,7 @@ Exit codes: **0** ok · **1** gate failed · **2** usage error.
 | `policy set` | `--flake-score-threshold` `--min-runs` `--auto-quarantine-score` `--quarantine-days` `--retry-budget` `--max-failing-runs` | update policy fields (validated) |
 | `heatmap` | `--json` | suite × ISO-week grid of flaky/failing counts |
 | `trends` | `--json` | weekly flake buckets (last 8 ISO weeks, zero-filled), top-offender ▁▂▃▄▅▆▇█ sparklines, score regressions (recent 14d vs prior 14d) and a CI-waste estimate |
-| `demo` | — | fresh fixture ingest + golden verification (always exit 0) |
+| `demo` | — | fresh fixture ingest + golden verification (frozen demo clock; exit 1 on mismatch) |
 
 ## HTTP API
 
@@ -177,6 +178,17 @@ F002:1, F003:1, F004:2, F005:1, F006:1** · **2 flaky · 1 failing · 4 quaranti
    not in a shared void.
 4. **CI gate** — `gate` fails the pipeline on expiring quarantines or over-budget scores,
    so flake debt is paid down, not accumulated.
+
+## Limitations (honest)
+
+- Scores are **weighted heuristics** (flip / fail / retry blend with time decay) — not
+  hypothesis tests or confidence intervals.
+- Requires ingested CI history (JSON / JUnit). It does **not** scan application source
+  trees for flakes by itself.
+- Quarantined tests are excluded from the score gate by design — easy to misread as “green
+  means no flakes.”
+- Demo uses a frozen `DEMO_AS_OF` clock so F003 expiry stays deterministic; production
+  `gate` / UI use wall clock.
 
 ## What's new in v0.2.0
 
