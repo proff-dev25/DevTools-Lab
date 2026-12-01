@@ -120,3 +120,164 @@
     @apply bg-background text-foreground;
   }
 }
+
+/*
+ * Hub Docs tab — 1:1 port of EnvLedger `src/ui/styles.css`
+ * (.site-header spacing via .lab-docs-main, .docs markdown styles).
+ */
+.lab-docs-main {
+  --bg: #0a0f16;
+  --panel: #101822;
+  --panel2: #0d141d;
+  --border: #1e2936;
+  --text: #e6edf3;
+  --muted: #8b98a9;
+  --accent: #10b981;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px 16px;
+  width: 100%;
+  box-sizing: border-box;
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.lab-docs-status {
+  font-family: var(--sans);
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.lab-docs-status-error {
+  color: #ef4444;
+}
+
+/* ── docs (rendered markdown) — exact EnvLedger rules ──────── */
+.lab-docs-main .docs h1 {
+  font-size: 22px;
+  margin: 26px 0 10px;
+  font-weight: 700;
+  color: var(--text);
+}
+.lab-docs-main .docs h1:first-child {
+  margin-top: 0;
+}
+.lab-docs-main .docs h2 {
+  font-size: 17px;
+  margin: 26px 0 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-weight: 700;
+  color: var(--text);
+}
+.lab-docs-main .docs h3 {
+  font-size: 15px;
+  margin: 20px 0 6px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.lab-docs-main .docs p,
+.lab-docs-main .docs li {
+  font-size: 13.5px;
+  color: var(--text);
+}
+.lab-docs-main .docs p {
+  margin: 0 0 10px;
+}
+.lab-docs-main .docs ul,
+.lab-docs-main .docs ol {
+  margin: 0 0 12px;
+  padding-left: 1.35rem;
+}
+.lab-docs-main .docs li {
+  margin: 0 0 4px;
+}
+.lab-docs-main .docs code {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+  color: var(--accent);
+}
+.lab-docs-main .docs pre {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: auto;
+  padding: 12px 14px;
+  margin: 10px 0 14px;
+  color: var(--text);
+}
+.lab-docs-main .docs pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+}
+.lab-docs-main .docs table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin: 10px 0;
+  table-layout: auto;
+}
+.lab-docs-main .docs th,
+.lab-docs-main .docs td {
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+.lab-docs-main .docs th {
+  background: var(--panel2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.lab-docs-main .docs td {
+  color: var(--text);
+}
+.lab-docs-main .docs a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.lab-docs-main .docs a:hover {
+  text-decoration: underline;
+}
+.lab-docs-main .docs blockquote {
+  margin: 10px 0;
+  padding: 6px 14px;
+  border-left: 3px solid var(--accent);
+  background: var(--panel2);
+  border-radius: 0 8px 8px 0;
+  color: var(--muted);
+}
+.lab-docs-main .docs blockquote p {
+  margin: 0;
+  color: inherit;
+  font-size: 13.5px;
+}
+.lab-docs-main .docs hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 20px 0;
+}
+.lab-docs-main .docs strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* Wide catalogue tables: scroll instead of crushing columns */
+.lab-docs-main .docs {
+  overflow-x: auto;
+}

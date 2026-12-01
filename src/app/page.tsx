@@ -38,6 +38,8 @@ import { cn } from '@/lib/utils'
 /* Types & config                                                      */
 /* ------------------------------------------------------------------ */
 
+type HubView = 'tools' | 'docs'
+
 type ToolId =
   | 'envledger'
   | 'pageproof'
@@ -130,7 +132,7 @@ const TOOLS: readonly Tool[] = [
     port: 3103,
     folder: 'queuelens',
     tagline:
-      'Static + runtime auditor for BullMQ/RabbitMQ topologies: black holes, orphans, poison jobs',
+      'Static BullMQ/RabbitMQ topology auditor (+ optional Redis probe): black holes, orphans, retry/DLQ debt',
     features: ['Topology graph', '7 audit rules', 'Mermaid export', 'Live Redis probe'],
     icon: Network,
     accent: {
@@ -150,8 +152,8 @@ const TOOLS: readonly Tool[] = [
     port: 3104,
     folder: 'racebench',
     tagline:
-      'Automated concurrency property tests: fire 50 parallel requests, check your invariants',
-    features: ['Parallel firing', 'State invariants', 'Request timeline', 'Diagnosis reports'],
+      'Declarative concurrency property tests: parallel HTTP fires + exact-count / at-most / uniqueness / monotonic',
+    features: ['Parallel firing', '4 invariant kinds', 'Request timeline', 'Diagnosis reports'],
     icon: Zap,
     accent: {
       cardTop: 'border-t-2 border-t-rose-400',
@@ -170,8 +172,8 @@ const TOOLS: readonly Tool[] = [
     port: 3105,
     folder: 'cronatlas',
     tagline:
-      'Repo-wide schedule census & auditor: every cron validated, humanized, next runs computed',
-    features: ['Schedule census', 'Cron validation', 'DST risk radar', 'CI gate'],
+      'Repo-wide schedule census & auditor: invalid crons, duplicates, hot-loop & DST heuristics',
+    features: ['Schedule census', 'Cron validation', 'DST heuristics', 'CI gate'],
     icon: Clock,
     accent: {
       cardTop: 'border-t-2 border-t-cyan-400',
@@ -250,7 +252,7 @@ const TOOLS: readonly Tool[] = [
     port: 3109,
     folder: 'flakeguard',
     tagline:
-      'Flaky-test quarantine & scoring: statistical flake scores, auto-quarantine, owner routing',
+      'Flaky-test quarantine & weighted scoring: flip/fail rates, auto-quarantine, owner routing',
     features: ['Flake scoring', 'Quarantine board', 'Owner routing', 'CI gate'],
     icon: Dices,
     accent: {
@@ -270,7 +272,7 @@ const TOOLS: readonly Tool[] = [
     port: 3110,
     folder: 'backfillkit',
     tagline:
-      'Resumable, chunked data backfills: dry-run diffs, checkpoints, throttle & live progress',
+      'Resumable, chunked JSONL backfills: dry-run diffs, checkpoints, throttle & live progress',
     features: ['Dry-run diffs', 'Checkpointed resume', 'Throttle & ETA', 'Post-run verify'],
     icon: DatabaseBackup,
     accent: {
@@ -290,7 +292,7 @@ const TOOLS: readonly Tool[] = [
     port: 3111,
     folder: 'socketproof',
     tagline:
-      'Record, replay & chaos-test WebSocket contracts: schema inference, dupes, reconnect storms',
+      'Record, replay & chaos-test WebSocket JSON contracts: shallow schema inference, dupes, reconnect gaps',
     features: ['Trace recording', 'Schema inference', 'Chaos replay', 'Scenario tests'],
     icon: PlugZap,
     accent: {
@@ -310,7 +312,7 @@ const TOOLS: readonly Tool[] = [
     port: 3114,
     folder: 'migrationrehearsal',
     tagline:
-      'Rehearse DB migrations on prod-shape stats: lock windows, dangerous ops, downtime gate',
+      'Static SQL migration rehearsal on hand-authored prod-shape stats: lock estimates, dangerous ops, gate',
     features: ['Lock-band timeline', 'Dangerous-op rules', 'Rollback rehearsal', 'Downtime gate'],
     icon: Clapperboard,
     accent: {
@@ -499,6 +501,40 @@ function ToolCard({
 export default function Home() {
   const [statuses, setStatuses] = useState<Record<ToolId, ToolStatus>>(INITIAL_STATUSES)
   const [selected, setSelected] = useState<ToolId>('envledger')
+  const [hubView, setHubView] = useState<HubView>('tools')
+  const [docsHtml, setDocsHtml] = useState<string | null>(null)
+  const [docsError, setDocsError] = useState<string | null>(null)
+  const [docsLoading, setDocsLoading] = useState(false)
+
+  useEffect(() => {
+    if (hubView !== 'docs') return
+    let cancelled = false
+    setDocsLoading(true)
+    setDocsError(null)
+    void (async () => {
+      try {
+        const res = await fetch('/api/docs', { cache: 'no-store' })
+        const data = (await res.json()) as { html?: string; error?: string }
+        if (cancelled) return
+        if (!res.ok || !data.html) {
+          setDocsError(data.error ?? 'Failed to load lab docs')
+          setDocsHtml(null)
+          return
+        }
+        setDocsHtml(data.html)
+      } catch {
+        if (!cancelled) {
+          setDocsError('Failed to load lab docs')
+          setDocsHtml(null)
+        }
+      } finally {
+        if (!cancelled) setDocsLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [hubView])
 
   useEffect(() => {
     let cancelled = false
@@ -547,7 +583,51 @@ export default function Home() {
         <div className="absolute bottom-24 right-1/4 size-96 rounded-full bg-rose-500/10 blur-3xl" />
       </div>
 
+      {/* Sticky chrome — same Tools | Docs pattern as each tool’s site-header tabs */}
+      <div className="sticky top-0 z-20 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-2.5">
+            <span aria-hidden="true" className="size-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]" />
+            <span className="text-sm font-bold tracking-tight text-slate-100">DevTools Lab</span>
+            <span className="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] text-emerald-400">
+              hub
+            </span>
+          </div>
+          <nav role="tablist" aria-label="Lab views" className="flex gap-1">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={hubView === 'tools'}
+              className={cn(
+                'border-b-2 px-3 py-2 text-sm font-semibold transition-colors',
+                hubView === 'tools'
+                  ? 'border-emerald-400 text-emerald-300'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              )}
+              onClick={() => setHubView('tools')}
+            >
+              Tools
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={hubView === 'docs'}
+              className={cn(
+                'border-b-2 px-3 py-2 text-sm font-semibold transition-colors',
+                hubView === 'docs'
+                  ? 'border-emerald-400 text-emerald-300'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              )}
+              onClick={() => setHubView('docs')}
+            >
+              Docs
+            </button>
+          </nav>
+        </div>
+      </div>
+
       {/* ------------------------------- header / hero ------------------------------ */}
+      {hubView === 'tools' && (
       <header className="relative mx-auto w-full max-w-6xl px-4 pb-10 pt-14 sm:px-6 sm:pt-20 lg:px-8">
         <p className="text-xs font-medium uppercase tracking-[0.3em] text-slate-400">
           Anik Paul · DevTools Lab
@@ -584,9 +664,30 @@ export default function Home() {
           </ul>
         </div>
       </header>
+      )}
 
       <main className="relative">
+        {/* ------------------------------- lab Docs tab ------------------------------ */}
+        {hubView === 'docs' && (
+          <section
+            id="lab-docs"
+            aria-label="Lab documentation"
+            className="lab-docs-main"
+          >
+            {docsLoading && <p className="lab-docs-status">Loading docs…</p>}
+            {docsError && <p className="lab-docs-status lab-docs-status-error">{docsError}</p>}
+            {docsHtml && (
+              <article
+                className="docs"
+                dangerouslySetInnerHTML={{ __html: docsHtml }}
+              />
+            )}
+          </section>
+        )}
+
         {/* ------------------------------- tool cards ------------------------------ */}
+        {hubView === 'tools' && (
+        <>
         <section
           aria-labelledby="tools-heading"
           className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 lg:px-8"
@@ -706,6 +807,8 @@ export default function Home() {
             })}
           </div>
         </section>
+        </>
+        )}
       </main>
 
       {/* ------------------------------- sticky footer ------------------------------ */}
