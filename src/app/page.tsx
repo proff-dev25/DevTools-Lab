@@ -468,7 +468,7 @@ function ToolCard({
         <span className="font-mono text-xs text-slate-500">:{tool.port}</span>
         <div className="ml-auto flex items-center gap-3">
           <a
-            href={`/?XTransformPort=${tool.port}`}
+            href={`http://127.0.0.1:${tool.port}/`}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-1 text-xs text-slate-400 transition-colors hover:text-slate-100"
@@ -650,7 +650,7 @@ export default function Home() {
                 <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/40">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-800 bg-slate-900/60 px-4 py-2.5 text-xs text-slate-400">
                     <span className={cn('font-mono font-medium', tool.accent.text)}>:{tool.port}</span>
-                    <span>Runs on port {tool.port} via the sandbox gateway</span>
+                    <span>Local UI at http://127.0.0.1:{tool.port}/</span>
                     <span aria-hidden="true" className="text-slate-600">·</span>
                     <span className="font-mono">CLI available in devtools/{tool.folder}/</span>
                     <span aria-hidden="true" className="text-slate-600">·</span>
@@ -658,7 +658,7 @@ export default function Home() {
                   </div>
                   <div className="h-[780px] max-md:h-[560px]">
                     <iframe
-                      src={`/?XTransformPort=${tool.port}`}
+                      src={`http://127.0.0.1:${tool.port}/`}
                       title={`${tool.name} dashboard`}
                       loading="lazy"
                       className="size-full border-0"

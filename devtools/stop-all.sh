@@ -30,6 +30,9 @@ pkill -f "bun --hot socketproof/src/server" 2>/dev/null
 pkill -f "bun --hot migrationrehearsal/src/server" 2>/dev/null
 pkill -f "bun pageproof/src/server" 2>/dev/null
 pkill -f "bun src/server/index.ts" 2>/dev/null
+pkill -f "tsx .*src/server/index.ts" 2>/dev/null
+pkill -f "tsx.*/src/server/index.ts" 2>/dev/null
+pkill -f "npx.*tsx.*src/server" 2>/dev/null
 pkill -f "fixtures/demo-api/server.ts" 2>/dev/null
 pkill -f "fixtures/demo-races/server.ts" 2>/dev/null
 sleep 1

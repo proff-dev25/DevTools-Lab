@@ -28,11 +28,21 @@ LICENSE, CI workflow, docs, CLI, and workspace UI.
 
 > Ports `3112`/`3113` are reserved for the PageProof / RaceBench fixture servers.
 
-## Run everything (sandbox convenience)
+## Run everything (local convenience)
 
 ```bash
 bash start-all.sh    # installs deps if missing + starts all 12 servers (logs in /tmp/<tool>.log)
 bash stop-all.sh     # stops all 12
+```
+
+Uses `bun` when available; otherwise `npm install` + `npx tsx`.
+
+Hub (Next.js status board) in the repo root:
+
+```bash
+cd ..                # open-src root
+npm install
+npm run dev          # http://localhost:3000 — Live/Offline strip + iframes to :3101–3114
 ```
 
 ## Run one project (the OSS way)
@@ -40,10 +50,10 @@ bash stop-all.sh     # stops all 12
 ```bash
 cd envledger         # or any of: pageproof / queuelens / racebench / cronatlas / flagscope /
                      # erroratlas / timecop / flakeguard / backfillkit / socketproof / migrationrehearsal
-bun install
-bun run demo         # CLI demo against the planted-bug fixture
-bun run dev          # workspace UI + HTTP API (default port shown in the table)
-bun run typecheck    # strict typecheck
+npm install          # or: bun install
+npm run demo         # CLI demo against the planted-bug fixture
+npm run dev          # workspace UI + HTTP API (default port shown in the table)
+npm run typecheck    # strict typecheck
 ```
 
 Each project's `docs/DOCS.md` documents purpose, architecture, CLI reference, HTTP API,
