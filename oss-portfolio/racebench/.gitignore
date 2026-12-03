@@ -1,7 +1,0 @@
-node_modules/
-dist/
-.next/
-*.tsbuildinfo
-*.sarif.json
-.DS_Store
-racebench.baseline.json

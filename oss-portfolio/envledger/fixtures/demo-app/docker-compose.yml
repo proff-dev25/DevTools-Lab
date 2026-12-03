@@ -1,8 +1,0 @@
-services:
-  api:
-    build: .
-    environment:
-      DATABASE_URL: postgres://user:pass@db:5432/app
-      CACHE_URL: redis://cache:6379
-    ports:
-      - '3000:3000'
