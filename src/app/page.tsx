@@ -813,13 +813,18 @@ export default function Home() {
 
       {/* ------------------------------- sticky footer ------------------------------ */}
       <footer className="mt-auto border-t border-slate-800/80">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <p>
+        <div className="mx-auto w-full max-w-6xl px-4 py-6 text-center text-xs leading-relaxed text-slate-500 sm:px-6 lg:px-8">
+          <p className="m-0">
             © 2026 Anik Paul · DevTools Lab — EnvLedger · PageProof · QueueLens · RaceBench ·
             CronAtlas · FlagScope · ErrorAtlas · TimeCop · FlakeGuard · BackfillKit · SocketProof ·
             MigrationRehearsal · All MIT
+            <span className="mx-1.5 text-slate-600">·</span>
+            <a href="/creator" className="font-semibold text-emerald-400 hover:text-emerald-300">
+              About creator
+            </a>
+            <span className="mx-1.5 text-slate-600">·</span>
+            <span className="font-mono text-slate-500">7 shipped OSS tools + this lab</span>
           </p>
-          <p className="font-mono">7 shipped OSS tools + this lab</p>
         </div>
       </footer>
     </div>

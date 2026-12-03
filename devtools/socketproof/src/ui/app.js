@@ -47,6 +47,7 @@
     golden: $("#pane-golden"),
     history: $("#pane-history"),
     docs: $("#pane-docs"),
+    creator: $("#pane-creator") /* __creator_tab_support__ */,
   };
   const errorBanner = $("#error-banner");
 
@@ -113,6 +114,10 @@
 
   async function load(tab) {
     showError(false);
+    if (tab === "creator") {
+      state.loaded.creator = true; /* static Creator pane */
+      return;
+    }
     if (tab === "dashboard") {
       state.loaded.dashboard = true;
       return renderDashboard();

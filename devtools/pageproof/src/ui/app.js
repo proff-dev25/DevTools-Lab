@@ -30,7 +30,7 @@
     btn.addEventListener("click", () => activateTab(btn.dataset.tab));
   });
 
-  function activateTab(name) {
+  function activateTab(name) { /* __creator_tab_support__ */
     document.querySelectorAll(".tab").forEach((b) => {
       b.classList.toggle("active", b.dataset.tab === name);
       b.setAttribute("aria-selected", b.dataset.tab === name ? "true" : "false");

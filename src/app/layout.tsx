@@ -15,17 +15,28 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "DevTools Lab — Anik Paul · EnvLedger · PageProof · QueueLens · RaceBench",
-  description: "Four independent, open-source developer tools with full CLI ⇄ UI parity — env-drift auditing, pagination correctness proving, queue topology auditing, and concurrency property testing.",
-  keywords: ["DevTools", "EnvLedger", "PageProof", "QueueLens", "RaceBench", "open source", "TypeScript", "Node.js"],
+  description:
+    "Twelve independent, open-source developer tools with full CLI ⇄ UI parity — planted-bug fixtures, CI gates, and production-stress workflows.",
+  keywords: [
+    "DevTools Lab",
+    "EnvLedger",
+    "PageProof",
+    "QueueLens",
+    "RaceBench",
+    "SocketProof",
+    "open source",
+    "TypeScript",
+    "Node.js",
+  ],
   authors: [{ name: "Anik Paul" }],
   icons: {
-    icon: "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",
+    icon: [{ url: "/logo.svg", type: "image/svg+xml" }],
+    shortcut: "/logo.svg",
   },
   openGraph: {
     title: "DevTools Lab — Anik Paul",
     description: "Production-stress tools for engineers — CLI and UI in full parity",
-    url: "https://chat.z.ai",
-    siteName: "Z.ai",
+    siteName: "DevTools Lab",
     type: "website",
   },
   twitter: {

@@ -1,0 +1,93 @@
+{
+  "name": "Anik Paul",
+  "title": "Software Engineer | Independent Researcher / Research Assistant | Tech Enthusiast",
+  "location": "Dhaka, Bangladesh",
+  "email": "tanmoyanik22@gmail.com",
+  "emailAlt": "anikpaul.dev24@gmail.com",
+  "summary": "Software engineer with end-to-end ownership of production systems — architecture, APIs, data layers, reliability, and the tooling that keeps teams honest under load. Work spans modern web and backend platforms, mobile clients, infrastructure, and applied ML where the product needs it. Technology choices follow the problem, not a single stack: learning and shipping new tools is part of the job. Open-source work here follows the same bar as product engineering — system design, scalable behaviour, and failure modes found before production.",
+  "philosophy": "My engineering philosophy is that we already have the computing power, knowledge, and AI tools to solve real engineering bottlenecks. Our responsibility is to look past boilerplates and build high-utility, developer-first systems that keep software robust under production stress. These tools are designed to plug into existing architectures — across the stacks teams already run in production — and help developers understand application behaviour under load before reaching production. I am finalizing the documentation and repository structures and will release them publicly on GitHub soon.\n\nI have not only built software — I have also created these in an advanced way with system design and scalable features.",
+  "skills": [
+    "TypeScript / JavaScript",
+    "React / Next.js",
+    "Node.js / Express / GraphQL",
+    "PHP / Laravel",
+    "MongoDB / MySQL / PostgreSQL / Prisma",
+    "Docker / Redis / BullMQ / Nginx / CI/CD",
+    "System design · APIs · scalability",
+    "Flutter / Capacitor / Android (Java/Kotlin)",
+    "Playwright / testing & CI gates",
+    "Python · ML / CV tooling"
+  ],
+  "githubAccounts": [
+    {
+      "handle": "@anik-paul-dev",
+      "href": "https://github.com/anik-paul-dev",
+      "blurb": "Home setup — personal builds, open-source contributions, and freelance client projects."
+    },
+    {
+      "handle": "@proff-dev25",
+      "href": "https://github.com/proff-dev25",
+      "blurb": "Office workspace — personal builds, open-source projects, custom plugins, and professional work."
+    }
+  ],
+  "ossProjects": [
+    {
+      "name": "Phantasm",
+      "blurb": "SSR ↔ client hydration auditor (Playwright DOM diff) for React/Next/Vue/Remix — CLI, UI, SARIF, CI Action."
+    },
+    {
+      "name": "MockFlow API",
+      "blurb": "Instant JSON → live REST + GraphQL mock servers with network chaos, scenarios, OpenAPI, and a React control plane."
+    },
+    {
+      "name": "SchemaSentinel",
+      "blurb": "Pre-production DB design auditor across SQL/NoSQL/ORMs — scored gate, fix plan, CLI + UI, CI Action."
+    },
+    {
+      "name": "TelemetryForge",
+      "blurb": "Laravel query grapher — N+1/dupe SQL detection, scoring, Blade dashboard, CI regression gates."
+    },
+    {
+      "name": "CraftGuard",
+      "blurb": "Laravel security & route audit — middleware/auth gaps, baselines, Artisan CLI + Blade UI, CI fail gates."
+    },
+    {
+      "name": "CommitGenie",
+      "blurb": "Conventional Commits from staged diffs — CLI, Workspace UI, VS Code extension, optional local Ollama."
+    },
+    {
+      "name": "DocuSnap",
+      "blurb": "Living docs from source (Markdown/OpenAPI/Postman/PDF) with watch mode and stale-doc CI."
+    }
+  ],
+  "devtoolsLab": {
+    "name": "DevTools Lab",
+    "hub": "https://github.com/proff-dev25/DevTools-Lab",
+    "note": "Twelve independent OSS developer tools (also separate repos) — CLI ⇄ UI parity, planted-bug fixtures, CI gates. Shipping publicly on GitHub.",
+    "tools": [
+      { "name": "EnvLedger", "blurb": "Env-var contract auditor — drift matrix, CI gate, zod codegen." },
+      { "name": "QueueLens", "blurb": "BullMQ/RabbitMQ topology auditor — black holes, orphans, DLQ rot." },
+      { "name": "RaceBench", "blurb": "Concurrency property tests for live REST — lost updates & oversells." },
+      { "name": "FlakeGuard", "blurb": "Flaky-test radar & quarantine — scores, CODEOWNERS, CI budgets." },
+      { "name": "PageProof", "blurb": "Pagination invariants under concurrent inserts." },
+      { "name": "CronAtlas", "blurb": "Schedule census — invalid crons, duplicates, hot loops, DST." },
+      { "name": "FlagScope", "blurb": "Feature-flag debt auditor — ghost/stale/zombie/drift + codegen." },
+      { "name": "ErrorAtlas", "blurb": "Error-code registry with drift gates & typed codegen." },
+      { "name": "TimeCop", "blurb": "Time/timezone correctness auditor for TypeScript." },
+      { "name": "BackfillKit", "blurb": "Safe batched backfills — dry-run, checkpoints, verify." },
+      { "name": "SocketProof", "blurb": "WebSocket harness — record, contracts, chaos replay, CI." },
+      { "name": "MigrationRehearsal", "blurb": "Static SQL migration rehearsal — locks, rollback, downtime gate." }
+    ]
+  },
+  "links": {
+    "portfolio": "https://anik-async.vercel.app/",
+    "blog": "https://mynotebook-mu.vercel.app",
+    "linkedin": "https://www.linkedin.com/in/anik-paul-dev26",
+    "x": "https://x.com/anikpaul_18",
+    "orcid": "https://orcid.org/0009-0000-2769-2295",
+    "huggingface": "https://huggingface.co/jellyfish18",
+    "stackoverflow": "https://stackoverflow.com/users/28859995/learnerdev",
+    "credly": "https://www.credly.com/users/anik-paul-dev24"
+  },
+  "resumePath": "https://flowcv.com/resume/span91su8jbi"
+}
